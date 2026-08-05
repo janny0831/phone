@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="dark">
 <head>
+<link rel="icon" href="https://lh3.googleusercontent.com/d/1LE-JxvPaJfwPYc40pIaYRfxxjhsav-kJ" type="image/png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>大量科技｜企業分機總覽</title>
@@ -1475,12 +1476,13 @@
   importXlsxBtn.addEventListener('click', () => { if(isAdmin) importXlsxInput.click(); });
 
   /* ---------- 新增電子郵件（群組）：僅管理員可使用，並自動附上最新分機表 PDF ----------
-     說明：mailto: 協定是瀏覽器／作業系統的安全限制，網頁程式無法透過它把檔案
-     直接塞進郵件附件欄位（沒有任何合法的網頁 API 能做到這件事）。
-     因此這裡採取「自動產生＋自動下載 PDF → 立即開啟 Outlook 新郵件」的做法，
+     說明：無論是 mailto: 協定或 Gmail 網頁版的撰寫網址，都是瀏覽器／服務本身的
+     安全限制，網頁程式無法透過它們把檔案直接塞進郵件附件欄位
+     （沒有任何合法的網頁 API 能做到這件事）。
+     因此這裡採取「自動產生＋自動下載 PDF → 立即開啟 Gmail 網頁版新郵件」的做法，
      檔名與內文都會提示使用者把剛下載好的檔案手動拖曳/附加進郵件即可，
      不需要再另外去分機表頁面匯出一次。 */
-  async function openOutlookWithAttachment(){
+  async function openGmailWithAttachment(){
     if(typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined'){
       alert('PDF 元件載入失敗，請確認網路連線後重新整理頁面再試一次。');
       return;
@@ -1495,7 +1497,7 @@
       pdf.save(fileName);
 
       // 2) 組合郵件內容（收件群組、主旨、內文）
-      const recipientGroup = "窗口";
+      const recipientGroup = "tlgrp1@tlhome.com.tw, tlgrp2@tlhome.com.tw";
       const subject = "公司電話分機表更新通知";
       const body = `各位同仁好：
 
@@ -1504,12 +1506,13 @@
 請大家協助更新手邊的資料，舊版可予以廢棄。
 
 若發現資訊有誤或需調整，請私訊告知，謝謝大家的配合！🙏，`;
-      const mailtoUrl = `mailto:${encodeURIComponent(recipientGroup)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      // Gmail 網頁版「撰寫」網址：view=cm 表示 compose 視窗，fs=1 表示全螢幕撰寫，tf=1 表示強制開新分頁撰寫
+      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&tf=1&to=${encodeURIComponent(recipientGroup)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
-      // 3) 稍等下載完成後再喚醒 Outlook，避免瀏覽器來不及觸發下載
+      // 3) 稍等下載完成後再開啟 Gmail 撰寫新視窗，避免瀏覽器來不及觸發下載
       setTimeout(() => {
-        window.location.href = mailtoUrl;
-        alert('分機表 PDF「' + fileName + '」已自動下載完成，Outlook 新郵件視窗即將開啟。\n\n因瀏覽器安全限制，網頁無法直接把檔案放進郵件附件欄位，請在 Outlook 視窗開啟後，把剛下載的 PDF 檔拖曳（或用「插入附件」）加進郵件即可送出。');
+        window.open(gmailUrl, '_blank');
+        alert('分機表 PDF「' + fileName + '」已自動下載完成，Gmail 新郵件視窗即將開啟。\n\n因瀏覽器安全限制，網頁無法直接把檔案放進郵件附件欄位，請在 Gmail 視窗開啟後，點擊下方的迴紋針（插入附件）圖示，選擇剛下載的 PDF 檔加進郵件即可送出。\n\n※ 若尚未登入 Gmail，請先在跳出的分頁登入您的 Google 帳號。');
       }, 500);
     } catch(err){
       console.error(err);
@@ -1519,7 +1522,7 @@
       composeMailBtn.innerHTML = oldLabel;
     }
   }
-  composeMailBtn.addEventListener('click', () => { if(isAdmin) openOutlookWithAttachment(); });
+  composeMailBtn.addEventListener('click', () => { if(isAdmin) openGmailWithAttachment(); });
 
   importXlsxInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
