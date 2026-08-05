@@ -1,1058 +1,1611 @@
 <!DOCTYPE html>
-<html lang="zh-TW" class="light">
+<html lang="zh-Hant" data-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>企業級通訊錄與分機查詢系統</title>
-    
-    <!-- 引入 Tailwind CSS 進行 RWD 與快速排版 -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- 引入 Phosphor Icons (高級質感圖標) -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    
-    <!-- 引入 SheetJS 用於 XLSX 匯出/匯入 -->
-    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大量科技｜企業分機總覽</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;600;700&family=Roboto+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  /* ============ Design tokens ============ */
+  :root{
+    --bg-0:#070b14;
+    --bg-1:#0c1220;
+    --panel:rgba(255,255,255,0.045);
+    --panel-strong:rgba(255,255,255,0.07);
+    --border:rgba(255,255,255,0.09);
+    --border-soft:rgba(255,255,255,0.05);
+    --text-1:#eef2f8;
+    --text-2:#93a1b8;
+    --text-3:#5c6a82;
+    --gold:#cba966;
+    --gold-soft:rgba(203,169,102,0.16);
+    --blue:#5b8def;
+    --blue-soft:rgba(91,141,239,0.16);
+    --danger:#e2685c;
+    --ok:#5fbf8a;
+    --grid-line:rgba(255,255,255,0.10);
+    --cell-bg:rgba(255,255,255,0.015);
+    --cell-alt:rgba(255,255,255,0.045);
+    --cell-hover:rgba(203,169,102,0.10);
+    --cell-edited:rgba(255,196,0,0.28);
+    --shadow-lg:0 30px 80px -20px rgba(0,0,0,0.6);
+    --ease:cubic-bezier(.19,1,.22,1);
+    --r-lg:18px;
+    --r-md:12px;
+    --r-sm:8px;
+  }
+  html[data-theme="light"]{
+    --bg-0:#eef1f6;
+    --bg-1:#e6eaf2;
+    --panel:rgba(255,255,255,0.75);
+    --panel-strong:rgba(255,255,255,0.92);
+    --border:rgba(20,30,50,0.10);
+    --border-soft:rgba(20,30,50,0.06);
+    --text-1:#131a26;
+    --text-2:#54637a;
+    --text-3:#8894a6;
+    --gold:#9c7a34;
+    --gold-soft:rgba(156,122,52,0.12);
+    --blue:#2f5597;
+    --blue-soft:rgba(47,85,151,0.10);
+    --grid-line:rgba(20,30,50,0.14);
+    --cell-bg:#ffffff;
+    --cell-alt:#f3f5f9;
+    --cell-hover:rgba(156,122,52,0.10);
+    --cell-edited:rgba(255,170,0,0.32);
+    --shadow-lg:0 30px 70px -25px rgba(20,30,60,0.25);
+  }
 
-    <!-- Tailwind 設定 (包含自訂顏色與暗色模式支援) -->
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'SF Pro Display', 'Noto Sans TC', 'sans-serif'],
-                    },
-                    colors: {
-                        primary: {
-                            50: '#f0f9ff',
-                            100: '#e0f2fe',
-                            500: '#0ea5e9',
-                            600: '#0284c7',
-                            900: '#0c4a6e',
-                        },
-                        glass: {
-                            light: 'rgba(255, 255, 255, 0.7)',
-                            dark: 'rgba(30, 41, 59, 0.7)'
-                        }
-                    },
-                    boxShadow: {
-                        'glass': '0 8px 32px 0 rgba(31, 38, 135, 0.07)',
-                        'glow': '0 0 20px rgba(14, 165, 233, 0.4)',
-                    }
-                }
-            }
-        }
-    </script>
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+    background:var(--bg-0);
+    color:var(--text-1);
+    overflow:hidden;
+    transition:background .5s var(--ease), color .5s var(--ease);
+    -webkit-font-smoothing:antialiased;
+  }
 
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+  /* ============ Fluid animated background ============ */
+  .fluid-bg{
+    position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none;
+    background:
+      radial-gradient(circle at 15% 20%, var(--bg-1), transparent 60%),
+      var(--bg-0);
+    transition:background .6s var(--ease);
+  }
+  .blob{
+    position:absolute;
+    border-radius:50%;
+    filter:blur(70px);
+    opacity:.55;
+    will-change:transform;
+  }
+  html[data-theme="light"] .blob{ opacity:.35; filter:blur(90px); }
+  .blob1{ width:46vw; height:46vw; left:-10%; top:-14%; background:radial-gradient(circle,var(--gold) 0%, transparent 70%); animation:float1 26s ease-in-out infinite; }
+  .blob2{ width:38vw; height:38vw; right:-8%; top:10%; background:radial-gradient(circle,var(--blue) 0%, transparent 70%); animation:float2 32s ease-in-out infinite; }
+  .blob3{ width:34vw; height:34vw; left:30%; bottom:-18%; background:radial-gradient(circle,#7a5fd9 0%, transparent 70%); animation:float3 38s ease-in-out infinite; opacity:.3;}
+  @keyframes float1{
+    0%,100%{transform:translate(0,0) scale(1);}
+    33%{transform:translate(6vw,8vh) scale(1.08);}
+    66%{transform:translate(-3vw,4vh) scale(.95);}
+  }
+  @keyframes float2{
+    0%,100%{transform:translate(0,0) scale(1);}
+    50%{transform:translate(-7vw,10vh) scale(1.12);}
+  }
+  @keyframes float3{
+    0%,100%{transform:translate(0,0) scale(1);}
+    50%{transform:translate(5vw,-6vh) scale(1.15);}
+  }
+  .grain{
+    position:absolute; inset:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    mix-blend-mode:overlay;
+  }
 
-        body {
-            font-family: 'Inter', 'Noto Sans TC', sans-serif;
-            transition: background-color 0.5s ease, color 0.5s ease;
-            overflow-x: hidden;
-            min-height: 100vh;
-        }
+  /* ============ App shell ============ */
+  .app{
+    position:relative; z-index:1;
+    height:100vh;
+    display:grid;
+    grid-template-columns:264px 1fr 264px;
+    grid-template-rows:1fr;
+    gap:10px;
+    padding:8px;
+    min-height:0;
+  }
 
-        /* 背景流體動畫 (Fluid Mesh Gradient) */
-        .bg-fluid {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            z-index: -1;
-            background: linear-gradient(120deg, #fdfbfb 0%, #ebedee 100%);
-            overflow: hidden;
-            transition: background 0.8s ease;
-        }
-        
-        .dark .bg-fluid {
-            background: linear-gradient(120deg, #0f172a 0%, #1e293b 100%);
-        }
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--r-lg);
+    backdrop-filter:blur(22px) saturate(140%);
+    -webkit-backdrop-filter:blur(22px) saturate(140%);
+    box-shadow:var(--shadow-lg);
+    display:flex;
+    flex-direction:column;
+    transition:background .5s var(--ease), border-color .5s var(--ease);
+  }
 
-        .bg-fluid::before, .bg-fluid::after {
-            content: "";
-            position: absolute;
-            width: 60vw;
-            height: 60vw;
-            border-radius: 50%;
-            filter: blur(100px);
-            opacity: 0.5;
-            animation: float 20s infinite ease-in-out alternate;
-        }
+  /* ---- side rails ---- */
+  .rail{
+    padding:20px 18px;
+    gap:22px;
+    overflow-y:auto;
+    min-height:0;
+  }
+  .rail::-webkit-scrollbar{width:6px;}
+  .rail::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px;}
 
-        .bg-fluid::before {
-            background: rgba(14, 165, 233, 0.2); /* Primary blue */
-            top: -10%;
-            left: -10%;
-        }
+  .brand{
+    display:flex; align-items:center; gap:12px;
+    padding-bottom:16px;
+    border-bottom:1px solid var(--border-soft);
+  }
+  .logo-link{
+    display:block; width:52px; height:52px; border-radius:14px;
+    overflow:hidden; flex:0 0 auto;
+    border:1px solid var(--border);
+    background:var(--panel-strong);
+    transition:transform .5s var(--ease), box-shadow .5s var(--ease);
+    transform-style:preserve-3d;
+    perspective:600px;
+  }
+  .logo-link img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .logo-link:hover{
+    box-shadow:0 14px 30px -8px var(--gold-soft), 0 0 0 1px var(--gold);
+  }
+  .brand-text .t1{ font-family:"Noto Serif TC",serif; font-weight:900; font-size:16px; letter-spacing:1px; }
+  .brand-text .t2{ font-size:11px; color:var(--text-2); letter-spacing:2px; margin-top:2px; }
 
-        .bg-fluid::after {
-            background: rgba(168, 85, 247, 0.15); /* Purple accent */
-            bottom: -20%;
-            right: -10%;
-            animation-delay: -10s;
-        }
+  .section-label{
+    font-size:11px; letter-spacing:2.5px; color:var(--text-3);
+    text-transform:uppercase; font-weight:600; margin-bottom:10px;
+  }
 
-        .dark .bg-fluid::before { background: rgba(14, 165, 233, 0.15); }
-        .dark .bg-fluid::after { background: rgba(168, 85, 247, 0.1); }
+  .field{
+    position:relative;
+  }
+  .field input[type="text"], .field input[type="password"]{
+    width:100%;
+    padding:11px 14px;
+    border-radius:var(--r-md);
+    border:1px solid var(--border);
+    background:var(--panel-strong);
+    color:var(--text-1);
+    font-size:14px;
+    outline:none;
+    transition:border-color .3s var(--ease), box-shadow .3s var(--ease);
+    font-family:inherit;
+  }
+  .field input[type="text"]::placeholder, .field input[type="password"]::placeholder{ color:var(--text-3); }
+  .field input[type="text"]:focus, .field input[type="password"]:focus{
+    border-color:var(--gold);
+    box-shadow:0 0 0 4px var(--gold-soft);
+  }
+  #matchCount{
+    font-size:12px; color:var(--text-2); margin-top:8px; min-height:16px; display:block;
+  }
+  .result-list{
+    margin-top:10px;
+    max-height:260px;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    padding-right:2px;
+  }
+  .result-list::-webkit-scrollbar{ width:5px; }
+  .result-list::-webkit-scrollbar-thumb{ background:var(--border); border-radius:10px; }
+  .result-item{
+    background:var(--panel-strong);
+    border:1px solid var(--border-soft);
+    border-radius:var(--r-sm);
+    padding:8px 10px;
+    cursor:pointer;
+    transition:border-color .25s var(--ease), transform .25s var(--ease), box-shadow .25s var(--ease);
+  }
+  .result-item:hover{
+    border-color:var(--gold);
+    transform:translateX(2px);
+    box-shadow:0 8px 18px -10px rgba(0,0,0,.35);
+  }
+  .result-item .r-dept{
+    font-size:10.5px; color:var(--gold); font-weight:700; letter-spacing:1px; text-transform:uppercase;
+  }
+  .result-item .r-row{
+    display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-top:2px;
+  }
+  .result-item .r-name{
+    font-size:13px; font-weight:600; color:var(--text-1);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .result-item .r-ext{
+    font-family:Verdana,"Trebuchet MS",Arial,sans-serif; font-size:13px; font-weight:700; color:var(--blue); letter-spacing:0.5px; flex:0 0 auto;
+  }
 
-        @keyframes float {
-            0% { transform: translate(0, 0) scale(1); }
-            50% { transform: translate(10%, 15%) scale(1.1); }
-            100% { transform: translate(-5%, 10%) scale(0.9); }
-        }
+  .btn{
+    appearance:none; border:1px solid var(--border);
+    background:var(--panel-strong);
+    color:var(--text-1);
+    padding:11px 14px;
+    border-radius:var(--r-md);
+    font-size:13.5px;
+    font-weight:600;
+    cursor:pointer;
+    width:100%;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    transition:transform .35s var(--ease), box-shadow .35s var(--ease), background .3s var(--ease), border-color .3s var(--ease);
+    font-family:inherit;
+    transform-style:preserve-3d;
+  }
+  .btn:hover{
+    box-shadow:0 12px 26px -10px rgba(0,0,0,0.4);
+  }
+  .btn:active{ transform:translateY(1px) scale(.98); }
+  .btn.primary{
+    background:linear-gradient(135deg, var(--gold), #a9853f);
+    color:#1c1404; border-color:transparent;
+  }
+  .btn.ghost{ background:transparent; }
+  .btn.danger{ color:var(--danger); border-color:rgba(226,104,92,0.4); }
+  .btn.danger:hover{ background:rgba(226,104,92,0.1); }
+  /* 新增電子郵件按鈕：獨立藍色系配色，與金色 primary／透明 ghost 做出區隔，方便一眼辨識 */
+  .btn.mail{
+    background:linear-gradient(135deg, var(--blue), #2f5db3);
+    color:#f4f8ff; border-color:transparent;
+  }
+  .btn.mail:hover{
+    box-shadow:0 12px 26px -10px rgba(91,141,239,0.55);
+  }
+  html[data-theme="light"] .btn.mail{
+    background:linear-gradient(135deg, var(--blue), #1f3f78);
+    color:#f4f8ff;
+  }
 
-        /* 玻璃擬態 (Glassmorphism) */
-        .glass-panel {
-            background: var(--glass-bg, rgba(255, 255, 255, 0.65));
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.05);
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        
-        .dark .glass-panel {
-            background: var(--glass-bg, rgba(30, 41, 59, 0.65));
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
-        }
+  #saveStatus{
+    font-size:12px; color:var(--ok); text-align:center; min-height:16px; transition:opacity .3s;
+  }
 
-        /* 互動效果 */
-        .hover-lift:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 12px 40px -10px rgba(14, 165, 233, 0.3);
-            border-color: rgba(14, 165, 233, 0.4);
-        }
+  .stat-card{
+    background:var(--panel-strong);
+    border:1px solid var(--border-soft);
+    border-radius:var(--r-md);
+    padding:14px 16px;
+  }
+  .stat-card .num{
+    font-family:Verdana,"Trebuchet MS",Arial,sans-serif;
+    font-size:26px; font-weight:600; color:var(--gold);
+    line-height:1;
+  }
+  .stat-card .lbl{ font-size:11.5px; color:var(--text-2); margin-top:6px; letter-spacing:1px; }
 
-        .icon-spin:hover i {
-            animation: spin-slow 1s linear infinite;
-        }
+  .theme-toggle{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--panel-strong);
+    border:1px solid var(--border-soft);
+    padding:10px 14px;
+    border-radius:999px;
+  }
+  .theme-toggle span{ font-size:12.5px; color:var(--text-2); }
+  .switch{
+    position:relative; width:44px; height:24px; border-radius:999px;
+    background:var(--border);
+    cursor:pointer;
+    transition:background .4s var(--ease);
+  }
+  .switch::after{
+    content:''; position:absolute; top:3px; left:3px; width:18px; height:18px;
+    border-radius:50%;
+    background:var(--gold);
+    transition:transform .45s var(--ease), background .4s var(--ease);
+    box-shadow:0 2px 6px rgba(0,0,0,0.3);
+  }
+  html[data-theme="light"] .switch::after{ transform:translateX(20px); background:var(--blue); }
 
-        @keyframes spin-slow {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
+  .hint{
+    font-size:12px; line-height:1.7; color:var(--text-2);
+    background:var(--blue-soft);
+    border:1px solid var(--border-soft);
+    border-radius:var(--r-md);
+    padding:12px 14px;
+  }
+  .hint b{ color:var(--text-1); }
 
-        /* 載入骨架屏動畫 */
-        .skeleton {
-            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-            background-size: 200% 100%;
-            animation: loading 1.5s infinite;
-        }
-        .dark .skeleton {
-            background: linear-gradient(90deg, #334155 25%, #475569 50%, #334155 75%);
-            background-size: 200% 100%;
-        }
+  .footnote{
+    margin-top:auto;
+    font-size:10.5px; color:var(--text-3); text-align:center; letter-spacing:1px;
+    padding-top:10px;
+  }
 
-        @keyframes loading {
-            0% { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
-        }
+  /* ---- center stage ---- */
+  .stage-panel{
+    padding:6px;
+    align-items:stretch;
+    justify-content:flex-start;
+    min-width:0;
+    min-height:0;
+  }
 
-        /* 捲軸美化 */
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-        .dark ::-webkit-scrollbar-thumb { background: #475569; }
-        
-        /* 隱藏元素用 */
-        .hidden-fade {
-            opacity: 0;
-            pointer-events: none;
-            position: absolute;
-        }
-    </style>
+  .stage{
+    flex:1 1 auto;
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:0;
+    position:relative;
+  }
+  .scale-wrap{
+    transform-origin:center center;
+    background:var(--cell-bg);
+    border:1px solid var(--border);
+    border-radius:var(--r-md);
+    box-shadow:var(--shadow-lg);
+    padding:8px;
+    transition:background .5s var(--ease), border-color .5s var(--ease), box-shadow .3s var(--ease);
+  }
+
+  table{ border-collapse:separate; border-spacing:0; table-layout:fixed; width:1400px; }
+  td{
+    border:1px solid var(--grid-line);
+    padding:1px 2px;
+    text-align:center;
+    vertical-align:middle;
+    font-size:15px;
+    line-height:1.15;
+    white-space:normal;
+    word-break:break-word;
+    overflow-wrap:break-word;
+    color:var(--text-0.3);
+    background:var(--cell-bg);
+    transition:background .25s var(--ease), box-shadow .25s var(--ease), color .3s var(--ease), transform .25s var(--ease);
+    position:relative;
+  }
+  td.b{ font-weight:700; }
+  td.g{ background:var(--cell-alt); font-weight:600; letter-spacing:.5px; }
+  tr:first-child td{
+    font-size:19px;
+    letter-spacing:3px;
+    background:transparent;
+    border:none;
+    border-bottom:2px solid var(--gold);
+    font-weight:900;
+    font-family:"Noto Serif TC",serif;
+    padding:8px 4px;
+    color:var(--text-1);
+  }
+  tr:nth-child(2) td{
+    font-size:14px;
+    color:var(--text-2);
+    background:transparent;
+    border-top:none;
+    border-bottom:1px solid var(--grid-line);
+    font-weight:600;
+    letter-spacing:1px;
+  }
+  /* ============ 放大鏡效果：滑鼠移入姓名／分機儲存格時，兩者一起放大且互相往外避開 ============
+     單數欄＝姓名欄，放大時往左移一點；偶數欄＝分機欄，放大時往右移一點，避免兩欄互相遮擋。
+     由 JS 依欄位判斷加上 .zoom-name / .zoom-ext class（同時套用在滑入格與其配對格）。 */
+  #extTable td.zoom-name{
+    transform:translateX(-14px) scale(1.6);
+    transform-origin:right center;
+    z-index:9;
+    background:var(--panel-strong);
+    box-shadow:0 16px 34px -10px rgba(0,0,0,.5), 0 0 0 1px var(--border);
+    border-radius:8px;
+    cursor:zoom-in;
+  }
+  #extTable td.zoom-ext{
+    transform:translateX(14px) scale(1.6);
+    transform-origin:left center;
+    z-index:9;
+    background:var(--panel-strong);
+    box-shadow:0 16px 34px -10px rgba(0,0,0,.5), 0 0 0 1px var(--border);
+    border-radius:8px;
+    cursor:zoom-in;
+  }
+  /* 邊界欄位（表格最左側姓名欄／最右側分機欄）：若仍往外（左/右）放大，
+     內容會超出表格本身而被舞台區塊裁切擋住。因此改成往表格「內側」放大，
+     方向與一般欄位相反，確保放大後的文字完整可見、不被切掉。
+     位移量刻意縮小，避免自身就先貼近配對格。 */
+  #extTable td.zoom-name-edge{
+    transform:translateX(6px) scale(1.6);
+    transform-origin:left center;
+    z-index:9;
+    background:var(--panel-strong);
+    box-shadow:0 16px 34px -10px rgba(0,0,0,.5), 0 0 0 1px var(--border);
+    border-radius:8px;
+    cursor:zoom-in;
+  }
+  #extTable td.zoom-ext-edge{
+    transform:translateX(-6px) scale(1.6);
+    transform-origin:right center;
+    z-index:9;
+    background:var(--panel-strong);
+    box-shadow:0 16px 34px -10px rgba(0,0,0,.5), 0 0 0 1px var(--border);
+    border-radius:8px;
+    cursor:zoom-in;
+  }
+  /* 與邊界儲存格配對的另一半：因邊界儲存格（zoom-name-edge／zoom-ext-edge）改往「內側」放大，
+     會朝配對格靠近，因此配對格需大幅加大往外（遠離邊界格）位移的距離，
+     讓姓名與分機號碼放大後之間留有明顯間距，不互相重疊、擋住文字。 */
+  #extTable td.zoom-ext-pair-edge{
+    transform:translateX(58px) scale(1.6);
+    transform-origin:left center;
+    z-index:9;
+    background:var(--panel-strong);
+    box-shadow:0 16px 34px -10px rgba(0,0,0,.5), 0 0 0 1px var(--border);
+    border-radius:8px;
+    cursor:zoom-in;
+  }
+  #extTable td.zoom-name-pair-edge{
+    transform:translateX(-58px) scale(1.6);
+    transform-origin:right center;
+    z-index:9;
+    background:var(--panel-strong);
+    box-shadow:0 16px 34px -10px rgba(0,0,0,.5), 0 0 0 1px var(--border);
+    border-radius:8px;
+    cursor:zoom-in;
+  }
+  body.print-mode #extTable td.zoom-name, body.print-mode #extTable td.zoom-ext,
+  body.print-mode #extTable td.zoom-name-edge, body.print-mode #extTable td.zoom-ext-edge,
+  body.print-mode #extTable td.zoom-ext-pair-edge, body.print-mode #extTable td.zoom-name-pair-edge{ transform:none; box-shadow:none; background:#fff; cursor:default; }
+
+  body.is-admin td.editable{ cursor:text; }
+  body.is-admin #extTable td.editable.zoom-name,
+  body.is-admin #extTable td.editable.zoom-ext,
+  body.is-admin #extTable td.editable.zoom-name-edge,
+  body.is-admin #extTable td.editable.zoom-ext-edge,
+  body.is-admin #extTable td.editable.zoom-ext-pair-edge,
+  body.is-admin #extTable td.editable.zoom-name-pair-edge{
+    box-shadow:0 16px 34px -10px rgba(0,0,0,.5), 0 0 0 1px var(--border), inset 0 0 0 2px var(--gold);
+    cursor:text;
+  }
+  body.is-admin td.editable:focus{
+    outline:none;
+    background:var(--panel-strong);
+    box-shadow:0 0 0 2px var(--gold), 0 8px 20px -6px rgba(0,0,0,.4);
+    transform:translateY(-1px) scale(1.02);
+    z-index:3;
+  }
+  td.edited{ background:var(--cell-edited); }
+  td.g.edited{ background:var(--cell-edited); }
+  td.hit{
+    background:var(--gold-soft) !important;
+    box-shadow:inset 0 0 0 2px var(--gold);
+    animation:pulseHit 1.6s ease-in-out infinite;
+  }
+  @keyframes pulseHit{
+    0%,100%{ box-shadow:inset 0 0 0 2px var(--gold); }
+    50%{ box-shadow:inset 0 0 0 2px var(--gold), 0 0 14px 2px var(--gold-soft); }
+  }
+
+  /* number formatting for extension digits */
+  td[data-numeric="1"]{ font-family:Verdana,"Trebuchet MS",Arial,sans-serif; font-weight:700; letter-spacing:0.5px; color:var(--gold); font-variant-numeric:normal; }
+
+  @media (max-width:1100px){
+    .app{ grid-template-columns:1fr; grid-template-rows:auto 1fr auto; height:auto; min-height:100vh; overflow:auto; }
+    body{ overflow:auto; }
+    .rail{ flex-direction:row; flex-wrap:wrap; }
+  }
+
+  @media print{
+    @page{ size:A4 landscape; margin:8mm; }
+  }
+
+  /* ============ Print / PDF export mode ============
+     Toggled via JS (body.print-mode) instead of relying purely on
+     @media print, so we can force a synchronous layout + accurate
+     measurement BEFORE printing or rasterizing to PDF. This avoids the
+     cross-browser timing issue where @media print styles aren't yet
+     applied when we read element sizes at "beforeprint". */
+  body.print-mode{ height:auto !important; overflow:visible !important; background:#fff !important; }
+  body.print-mode .fluid-bg, body.print-mode .rail, body.print-mode .stage-header{ display:none !important; }
+  body.print-mode .app{ display:block !important; padding:0 !important; height:auto !important; }
+  body.print-mode .stage-panel{ padding:0 !important; border:none !important; box-shadow:none !important; background:transparent !important; backdrop-filter:none !important; }
+  body.print-mode .stage{
+    overflow:visible !important; display:block !important;
+    width:auto !important; height:auto !important; min-height:0 !important;
+    position:relative !important; padding:0 !important; margin:0 !important;
+  }
+  body.print-mode .scale-wrap{
+    box-shadow:none !important; padding:0 !important; border:none !important;
+    display:inline-block !important; position:relative !important;
+    top:0 !important; left:0 !important; margin:0 !important;
+  }
+  body.print-mode td{ font-size:8.5pt; padding:2px 3px; line-height:1.15; color:#000; background:#fff; }
+  body.print-mode td.g{ background:#e5e5e5; }
+  body.print-mode tr:first-child td{ font-size:13pt; padding:4px; color:#000; border-bottom:2px solid #333; background:transparent; }
+  body.print-mode tr:nth-child(2) td{ font-size:9pt; color:#000; background:transparent; }
+  body.print-mode td.editable:hover, body.print-mode td.editable:focus{ background:transparent !important; box-shadow:none !important; transform:none !important; }
+  body.print-mode td[data-numeric="1"]{ color:#000; }
+</style>
 </head>
-<body class="text-gray-800 dark:text-gray-200">
+<body>
 
-    <!-- 動態背景 -->
-    <div class="bg-fluid"></div>
+  <div class="fluid-bg">
+    <div class="blob blob1"></div>
+    <div class="blob blob2"></div>
+    <div class="blob blob3"></div>
+    <div class="grain"></div>
+  </div>
 
-    <nav class="fixed w-full top-0 z-50 glass-panel border-b-0">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
-                <!-- Logo 區域 -->
-                <div class="flex-shrink-0 flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity">
-                    <img src="https://lh3.googleusercontent.com/d/1LE-JxvPaJfwPYc40pIaYRfxxjhsav-kJ" alt="Company Logo" class="h-10 object-contain drop-shadow-md">
-                    <span class="font-bold text-lg hidden sm:block tracking-wide">大量科技通訊錄</span>
-                </div>
+  <div class="app">
 
-                <!-- 右側控制區 -->
-                <div class="flex items-center gap-4">
-                    <!-- 暗/亮色切換鈕 -->
-                    <button id="themeToggle" class="p-2 rounded-full glass-panel hover-lift transition-all" aria-label="切換主題">
-                        <i class="ph ph-moon text-xl block dark:hidden"></i>
-                        <i class="ph ph-sun text-xl hidden dark:block text-yellow-400"></i>
-                    </button>
-                    
-                    <!-- 管理員按鈕 -->
-                    <button id="adminLoginBtn" class="flex items-center gap-2 px-4 py-2 rounded-full glass-panel hover-lift text-sm font-medium transition-all">
-                        <i class="ph ph-lock-key"></i>
-                        <span id="adminBtnText">管理員登入</span>
-                    </button>
-                </div>
-            </div>
+    <!-- ============ LEFT RAIL ============ -->
+    <aside class="panel rail" id="leftRail">
+      <div class="brand">
+        <a class="logo-link tilt" href="https://lh3.googleusercontent.com/d/1LE-JxvPaJfwPYc40pIaYRfxxjhsav-kJ" target="_blank" rel="noopener">
+          <img src="https://lh3.googleusercontent.com/d/1LE-JxvPaJfwPYc40pIaYRfxxjhsav-kJ" alt="公司LOGO">
+        </a>
+        <div class="brand-text">
+          <div class="t1">大量科技</div>
+          <div class="t2">DIRECTORY</div>
         </div>
-    </nav>
+      </div>
 
-    <main class="pt-28 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto min-h-screen flex flex-col">
-        
-        <!-- Hero 區域 -->
-        <div class="text-center mb-10 relative">
-            <h1 class="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 tracking-tight">
-                尋找聯絡人，<span class="text-transparent bg-clip-text bg-gradient-to-r from-primary-500 to-purple-500">一秒搞定</span>
-            </h1>
-            <p class="text-gray-500 dark:text-gray-400 text-sm sm:text-base max-w-2xl mx-auto">
-                支援部門、姓名、分機號碼等模糊搜尋。尋找跨部門協作窗口的最快途徑。(大量生技撥打555或558後再按分機)
-            </p>
-            <p id="totalStats" class="mt-3 text-sm font-semibold text-primary-600 dark:text-primary-400">
-                <!-- 由 JS 動態產生：共 XX 位聯絡人．XX 個單位 -->
-            </p>
+      <div class="theme-toggle">
+        <span id="themeLabel">深色模式</span>
+        <div class="switch" id="themeSwitch"></div>
+      </div>
+
+      <div>
+        <div class="section-label">搜尋 Search</div>
+        <div class="field">
+          <input type="text" id="searchBox" placeholder="輸入單位／姓名／分機號碼...">
         </div>
+        <span id="matchCount"></span>
+        <div class="result-list" id="resultList" style="display:none;"></div>
+        <button type="button" class="btn ghost" id="clearBtn" style="margin-top:10px;">清除搜尋</button>
+      </div>
 
-        <!-- 搜尋列 -->
-        <div class="max-w-3xl mx-auto w-full relative mb-8 z-20">
-            <div class="glass-panel p-2 rounded-2xl flex items-center shadow-lg focus-within:shadow-glow focus-within:border-primary-500 transition-all duration-300">
-                <i class="ph ph-magnifying-glass text-2xl text-gray-400 ml-3"></i>
-                <input type="text" id="searchInput" 
-                    class="w-full bg-transparent border-none focus:ring-0 px-4 py-3 text-lg outline-none placeholder-gray-400 dark:placeholder-gray-500" 
-                    placeholder="輸入單位名稱、人名、分機號碼或關鍵字...">
-                
-                <!-- 語音搜尋按鈕 -->
-                <button id="micBtn" class="p-2 mr-2 text-gray-400 hover:text-primary-500 transition-colors" title="語音搜尋">
-                    <i class="ph ph-microphone text-2xl"></i>
-                </button>
-
-                <!-- 僅顯示窗口按鈕 -->
-                <button id="filterWindowBtn" class="whitespace-nowrap px-4 py-2 rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/50 font-medium text-sm transition-colors flex items-center gap-1 border border-amber-200 dark:border-amber-800/50">
-                    <i class="ph-fill ph-star"></i>
-                    <span class="hidden sm:inline">聯絡窗口</span>
-                </button>
-            </div>
+      <div>
+        <div class="section-label">總覽 Overview</div>
+        <div class="stat-card">
+          <div class="num" id="extCount">--</div>
+          <div class="lbl">總分機筆數</div>
         </div>
+      </div>
 
-        <!-- 管理員操作區 (預設隱藏) -->
-        <div id="adminPanel" class="max-w-3xl mx-auto w-full mb-6 hidden glass-panel p-4 rounded-xl flex flex-wrap gap-3 justify-center items-center border border-primary-500/30">
-            <span class="text-sm font-semibold text-primary-600 dark:text-primary-400 mr-2"><i class="ph ph-shield-check mr-1"></i>管理模式</span>
-            <button id="addPersonBtn" class="px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg text-sm font-medium shadow-md transition-colors flex items-center gap-2">
-                <i class="ph ph-user-plus"></i> 新增人員
-            </button>
-            <button id="exportBtn" class="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg text-sm font-medium shadow-md transition-colors flex items-center gap-2">
-                <i class="ph ph-download-simple"></i> 匯出 XLSX
-            </button>
-            <label class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm font-medium shadow-md transition-colors flex items-center gap-2 cursor-pointer">
-                <i class="ph ph-upload-simple"></i> 匯入覆蓋
-                <input type="file" id="importFile" accept=".xlsx, .xls" class="hidden">
-            </label>
-        </div>
+      <div class="hint" id="editHint" style="display:none;">
+        <b>提示：</b>點擊表格中任一文字或數字即可直接編輯，如同 Excel 一樣，內容將自動儲存於本機瀏覽器。
+      </div>
 
-        <!-- 部門快速過濾標籤 -->
-        <div class="mb-8 flex flex-wrap justify-center gap-2" id="deptFilters">
-            <!-- 標籤將由 JS 動態生成 -->
-        </div>
+      <div class="footnote">大量科技股份有限公司</div>
+    </aside>
 
-        <!-- 資料卡片網格 -->
-        <div class="flex-1">
-            <!-- 載入中骨架屏 -->
-            <div id="loadingState" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                <!-- 生成 8 個骨架卡片 -->
-            </div>
-
-            <!-- 實際卡片容器 -->
-            <div id="cardsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 hidden">
-                <!-- 卡片將由 JS 動態生成 -->
-            </div>
-            
-            <!-- 無結果提示 -->
-            <div id="noResults" class="hidden flex flex-col items-center justify-center py-20 text-gray-500 dark:text-gray-400">
-                <i class="ph ph-ghost text-6xl mb-4 opacity-50"></i>
-                <p class="text-lg">找不到符合條件的聯絡人</p>
-            </div>
-        </div>
+    <!-- ============ CENTER STAGE ============ -->
+    <main class="panel stage-panel">
+      <div class="stage" id="stage">
+        <div class="scale-wrap" id="scaleWrap">
+          <table id="extTable">
+<colgroup>
+  <col style="width:7.9851%">
+  <col style="width:4.0854%">
+  <col style="width:7.9851%">
+  <col style="width:4.4568%">
+  <col style="width:7.9851%">
+  <col style="width:4.4568%">
+  <col style="width:9.0994%">
+  <col style="width:4.4568%">
+  <col style="width:7.9851%">
+  <col style="width:4.4568%">
+  <col style="width:7.9851%">
+  <col style="width:4.4568%">
+  <col style="width:7.9851%">
+  <col style="width:4.2711%">
+  <col style="width:7.9851%">
+  <col style="width:4.3640%">
+</colgroup>
+        <tbody>
+<tr><td id="r1c1" class="b" colspan="16" data-search="       大量科技-分機表       ">       大量科技-分機表       </td></tr>
+<tr><td id="r2c1" class="b" data-search="姓  名">姓  名</td><td id="r2c2" class="b" data-search="分機">分機</td><td id="r2c3" class="b" data-search="姓  名">姓  名</td><td id="r2c4" class="b" data-search="分機">分機</td><td id="r2c5" class="b" data-search="姓  名">姓  名</td><td id="r2c6" class="b" data-search="分機">分機</td><td id="r2c7" class="b" data-search="姓  名">姓  名</td><td id="r2c8" class="b" data-search="分機">分機</td><td id="r2c9" class="b" data-search="姓  名">姓  名</td><td id="r2c10" class="b" data-search="分機">分機</td><td id="r2c11" class="b" data-search="姓  名">姓  名</td><td id="r2c12" class="b" data-search="分機">分機</td><td id="r2c13" class="b" data-search="姓  名">姓  名</td><td id="r2c14" class="b" data-search="分機">分機</td><td id="r2c15" class="b" data-search="姓  名">姓  名</td><td id="r2c16" class="b" data-search="分機">分機</td></tr>
+<tr><td id="r3c1" class="editable" contenteditable="true" spellcheck="false" data-search="董事長">董事長</td><td id="r3c2" class="editable" contenteditable="true" spellcheck="false" data-search="100">100</td><td id="r3c3" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="營業部">營業部</td><td id="r3c5" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="服務部">服務部</td><td id="r3c7" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="研發中心">研發中心</td><td id="r3c9" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="研發中心">研發中心</td><td id="r3c11" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="生產部">生產部</td><td id="r3c13" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="半導體事業部">半導體事業部</td><td id="r3c15" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="半導體事業部">半導體事業部</td></tr>
+<tr><td id="r4c1" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="企劃室">企劃室</td><td id="r4c3" class="editable" contenteditable="true" spellcheck="false" data-search="林麗君經理">林麗君經理</td><td id="r4c4" class="editable" contenteditable="true" spellcheck="false" data-search="221">221</td><td id="r4c5" class="editable" contenteditable="true" spellcheck="false" data-search="簡伯哲經理">簡伯哲經理</td><td id="r4c6" class="editable" contenteditable="true" spellcheck="false" data-search="240">240</td><td id="r4c7" class="editable" contenteditable="true" spellcheck="false" data-search="宋漢釧協理">宋漢釧協理</td><td id="r4c8" class="editable" contenteditable="true" spellcheck="false" data-search="128">128</td><td id="r4c9" class="editable" contenteditable="true" spellcheck="false" data-search="板卡室">板卡室</td><td id="r4c10" class="editable" contenteditable="true" spellcheck="false" data-search="384">384</td><td id="r4c11" class="editable" contenteditable="true" spellcheck="false" data-search="傅俊敏經理">傅俊敏經理</td><td id="r4c12" class="editable" contenteditable="true" spellcheck="false" data-search="280">280</td><td id="r4c13" class="editable" contenteditable="true" spellcheck="false" data-search="李賢銘營運長">李賢銘營運長</td><td id="r4c14" class="editable" contenteditable="true" spellcheck="false" data-search="325">325</td><td id="r4c15" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r4c16" class="editable" contenteditable="true" spellcheck="false" data-search=""></td></tr>
+<tr><td id="r5c1" class="editable" contenteditable="true" spellcheck="false" data-search="簡禎祈總經理">簡禎祈總經理</td><td id="r5c2" class="editable" contenteditable="true" spellcheck="false" data-search="219">219</td><td id="r5c3" class="editable" contenteditable="true" spellcheck="false" data-search="龔仁倫經理/黃榮傑">龔仁倫經理/黃榮傑</td><td id="r5c4" class="editable" contenteditable="true" spellcheck="false" data-search="246">246</td><td id="r5c5" class="editable" contenteditable="true" spellcheck="false" data-search="蕭政偉">蕭政偉</td><td id="r5c6" class="editable" contenteditable="true" spellcheck="false" data-search="137">137</td><td id="r5c7" class="editable" contenteditable="true" spellcheck="false" data-search="鄭宇志經理">鄭宇志經理</td><td id="r5c8" class="editable" contenteditable="true" spellcheck="false" data-search="208">208</td><td id="r5c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r5c10" class="editable" contenteditable="true" spellcheck="false" data-search="293">293</td><td id="r5c11" class="editable" contenteditable="true" spellcheck="false" data-search="曾聰明">曾聰明</td><td id="r5c12" class="editable" contenteditable="true" spellcheck="false" data-search="281">281</td><td id="r5c13" class="editable" contenteditable="true" spellcheck="false" data-search="邱至軒經理">邱至軒經理</td><td id="r5c14" class="editable" contenteditable="true" spellcheck="false" data-search="339">339</td><td id="r5c15" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r5c16" class="editable" contenteditable="true" spellcheck="false" data-search=""></td></tr>
+<tr><td id="r6c1" class="editable" contenteditable="true" spellcheck="false" data-search="鄭小姐">鄭小姐</td><td id="r6c2" class="editable" contenteditable="true" spellcheck="false" data-search="102">102</td><td id="r6c3" class="editable" contenteditable="true" spellcheck="false" data-search="張玫君">張玫君</td><td id="r6c4" class="editable" contenteditable="true" spellcheck="false" data-search="278">278</td><td id="r6c5" class="editable" contenteditable="true" spellcheck="false" data-search="賴嘉雄">賴嘉雄</td><td id="r6c6" class="editable" contenteditable="true" spellcheck="false" data-search="136">136</td><td id="r6c7" class="editable" contenteditable="true" spellcheck="false" data-search="邱瑞良">邱瑞良</td><td id="r6c8" class="editable" contenteditable="true" spellcheck="false" data-search="181">181</td><td id="r6c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r6c10" class="editable" contenteditable="true" spellcheck="false" data-search="295">295</td><td id="r6c11" class="editable" contenteditable="true" spellcheck="false" data-search="王至偉">王至偉</td><td id="r6c12" class="editable" contenteditable="true" spellcheck="false" data-search="204">204</td><td id="r6c13" class="editable" contenteditable="true" spellcheck="false" data-search="黃柏晴經理">黃柏晴經理</td><td id="r6c14" class="editable" contenteditable="true" spellcheck="false" data-search="318">318</td><td id="r6c15" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="其他">其他</td></tr>
+<tr><td id="r7c1" class="editable" contenteditable="true" spellcheck="false" data-search="馮愛華">馮愛華</td><td id="r7c2" class="editable" contenteditable="true" spellcheck="false" data-search="330">330</td><td id="r7c3" class="editable" contenteditable="true" spellcheck="false" data-search="丁復玲">丁復玲</td><td id="r7c4" class="editable" contenteditable="true" spellcheck="false" data-search="218">218</td><td id="r7c5" class="editable" contenteditable="true" spellcheck="false" data-search="吳國平">吳國平</td><td id="r7c6" class="editable" contenteditable="true" spellcheck="false" data-search="139">139</td><td id="r7c7" class="editable" contenteditable="true" spellcheck="false" data-search="吳俊賢">吳俊賢</td><td id="r7c8" class="editable" contenteditable="true" spellcheck="false" data-search="241">241</td><td id="r7c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r7c10" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r7c11" class="editable" contenteditable="true" spellcheck="false" data-search="王儷蒨">王儷蒨</td><td id="r7c12" class="editable" contenteditable="true" spellcheck="false" data-search="276">276</td><td id="r7c13" class="editable" contenteditable="true" spellcheck="false" data-search="李人傑經理">李人傑經理</td><td id="r7c14" class="editable" contenteditable="true" spellcheck="false" data-search="334">334</td><td id="r7c15" class="editable" contenteditable="true" spellcheck="false" data-search="餐廳">餐廳</td><td id="r7c16" class="editable" contenteditable="true" spellcheck="false" data-search="142">142</td></tr>
+<tr><td id="r8c1" class="editable" contenteditable="true" spellcheck="false" data-search="李慧娜">李慧娜</td><td id="r8c2" class="editable" contenteditable="true" spellcheck="false" data-search="104">104</td><td id="r8c3" class="editable" contenteditable="true" spellcheck="false" data-search="王韻萍">王韻萍</td><td id="r8c4" class="editable" contenteditable="true" spellcheck="false" data-search="313">313</td><td id="r8c5" class="editable" contenteditable="true" spellcheck="false" data-search="陳紫榆">陳紫榆</td><td id="r8c6" class="editable" contenteditable="true" spellcheck="false" data-search="117">117</td><td id="r8c7" class="editable" contenteditable="true" spellcheck="false" data-search="呂哲志">呂哲志</td><td id="r8c8" class="editable" contenteditable="true" spellcheck="false" data-search="130">130</td><td id="r8c9" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="資材部">資材部</td><td id="r8c11" class="editable" contenteditable="true" spellcheck="false" data-search="吳采真">吳采真</td><td id="r8c12" class="editable" contenteditable="true" spellcheck="false" data-search="238">238</td><td id="r8c13" class="editable" contenteditable="true" spellcheck="false" data-search="楊建榆">楊建榆</td><td id="r8c14" class="editable" contenteditable="true" spellcheck="false" data-search="168">168</td><td id="r8c15" class="editable" contenteditable="true" spellcheck="false" data-search="簡報室">簡報室</td><td id="r8c16" class="editable" contenteditable="true" spellcheck="false" data-search="111">111</td></tr>
+<tr><td id="r9c1" class="editable" contenteditable="true" spellcheck="false" data-search="林敏">林敏</td><td id="r9c2" class="editable" contenteditable="true" spellcheck="false" data-search="314">314</td><td id="r9c3" class="editable" contenteditable="true" spellcheck="false" data-search="陳雅萍">陳雅萍</td><td id="r9c4" class="editable" contenteditable="true" spellcheck="false" data-search="236">236</td><td id="r9c5" class="editable" contenteditable="true" spellcheck="false" data-search="黃惠君">黃惠君</td><td id="r9c6" class="editable" contenteditable="true" spellcheck="false" data-search="113">113</td><td id="r9c7" class="editable" contenteditable="true" spellcheck="false" data-search="涂哲銘">涂哲銘</td><td id="r9c8" class="editable" contenteditable="true" spellcheck="false" data-search="108">108</td><td id="r9c9" class="editable" contenteditable="true" spellcheck="false" data-search="黃錦承經理">黃錦承經理</td><td id="r9c10" class="editable" contenteditable="true" spellcheck="false" data-search="188">188</td><td id="r9c11" class="editable" contenteditable="true" spellcheck="false" data-search="林郁純">林郁純</td><td id="r9c12" class="editable" contenteditable="true" spellcheck="false" data-search="275">275</td><td id="r9c13" class="editable" contenteditable="true" spellcheck="false" data-search="周瑞忠">周瑞忠</td><td id="r9c14" class="editable" contenteditable="true" spellcheck="false" data-search="149">149</td><td id="r9c15" class="editable" contenteditable="true" spellcheck="false" data-search="訓練教室">訓練教室</td><td id="r9c16" class="editable" contenteditable="true" spellcheck="false" data-search="182">182</td></tr>
+<tr><td id="r10c1" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r10c2" class="editable" contenteditable="true" spellcheck="false" data-search="243">243</td><td id="r10c3" class="editable" contenteditable="true" spellcheck="false" data-search="甘智凱">甘智凱</td><td id="r10c4" class="editable" contenteditable="true" spellcheck="false" data-search="383">383</td><td id="r10c5" class="editable" contenteditable="true" spellcheck="false" data-search="陳彥儒">陳彥儒</td><td id="r10c6" class="editable" contenteditable="true" spellcheck="false" data-search="138">138</td><td id="r10c7" class="editable" contenteditable="true" spellcheck="false" data-search="陳雅慧">陳雅慧</td><td id="r10c8" class="editable" contenteditable="true" spellcheck="false" data-search="292">292</td><td id="r10c9" class="editable" contenteditable="true" spellcheck="false" data-search="簡信賢">簡信賢</td><td id="r10c10" class="editable" contenteditable="true" spellcheck="false" data-search="176">176</td><td id="r10c11" class="editable" contenteditable="true" spellcheck="false" data-search="朱威達">朱威達</td><td id="r10c12" class="editable" contenteditable="true" spellcheck="false" data-search="190">190</td><td id="r10c13" class="editable" contenteditable="true" spellcheck="false" data-search="薛慶堂">薛慶堂</td><td id="r10c14" class="editable" contenteditable="true" spellcheck="false" data-search="210">210</td><td id="r10c15" class="editable" contenteditable="true" spellcheck="false" data-search="會客室一">會客室一</td><td id="r10c16" class="editable" contenteditable="true" spellcheck="false" data-search="119">119</td></tr>
+<tr><td id="r11c1" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r11c2" class="editable" contenteditable="true" spellcheck="false" data-search="101">101</td><td id="r11c3" class="editable" contenteditable="true" spellcheck="false" data-search="許郁政">許郁政</td><td id="r11c4" class="editable" contenteditable="true" spellcheck="false" data-search="259">259</td><td id="r11c5" class="editable" contenteditable="true" spellcheck="false" data-search="黃紫瑄">黃紫瑄</td><td id="r11c6" class="editable" contenteditable="true" spellcheck="false" data-search="194">194</td><td id="r11c7" class="editable" contenteditable="true" spellcheck="false" data-search="張宸茗 ">張宸茗 </td><td id="r11c8" class="editable" contenteditable="true" spellcheck="false" data-search="285">285</td><td id="r11c9" class="editable" contenteditable="true" spellcheck="false" data-search="蔡奕晟">蔡奕晟</td><td id="r11c10" class="editable" contenteditable="true" spellcheck="false" data-search="203">203</td><td id="r11c11" class="editable" contenteditable="true" spellcheck="false" data-search="陳書兵">陳書兵</td><td id="r11c12" class="editable" contenteditable="true" spellcheck="false" data-search="288">288</td><td id="r11c13" class="editable" contenteditable="true" spellcheck="false" data-search="黃品蓁">黃品蓁</td><td id="r11c14" class="editable" contenteditable="true" spellcheck="false" data-search="327">327</td><td id="r11c15" class="editable" contenteditable="true" spellcheck="false" data-search="會客室二">會客室二</td><td id="r11c16" class="editable" contenteditable="true" spellcheck="false" data-search="106">106</td></tr>
+<tr><td id="r12c1" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r12c2" class="editable" contenteditable="true" spellcheck="false" data-search="110">110</td><td id="r12c3" class="editable" contenteditable="true" spellcheck="false" data-search="楊佩雯">楊佩雯</td><td id="r12c4" class="editable" contenteditable="true" spellcheck="false" data-search="170">170</td><td id="r12c5" class="editable" contenteditable="true" spellcheck="false" data-search="張閔翔">張閔翔</td><td id="r12c6" class="editable" contenteditable="true" spellcheck="false" data-search="133">133</td><td id="r12c7" class="editable" contenteditable="true" spellcheck="false" data-search="王俊鎔">王俊鎔</td><td id="r12c8" class="editable" contenteditable="true" spellcheck="false" data-search="213">213</td><td id="r12c9" class="editable" contenteditable="true" spellcheck="false" data-search="簡雪梅">簡雪梅</td><td id="r12c10" class="editable" contenteditable="true" spellcheck="false" data-search="169">169</td><td id="r12c11" class="editable" contenteditable="true" spellcheck="false" data-search="蔡震鏞">蔡震鏞</td><td id="r12c12" class="editable" contenteditable="true" spellcheck="false" data-search="299">299</td><td id="r12c13" class="editable" contenteditable="true" spellcheck="false" data-search="林建宇">林建宇</td><td id="r12c14" class="editable" contenteditable="true" spellcheck="false" data-search="328">328</td><td id="r12c15" class="editable" contenteditable="true" spellcheck="false" data-search="會客室三">會客室三</td><td id="r12c16" class="editable" contenteditable="true" spellcheck="false" data-search="200">200</td></tr>
+<tr><td id="r13c1" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r13c2" class="editable" contenteditable="true" spellcheck="false" data-search="117">117</td><td id="r13c3" class="editable" contenteditable="true" spellcheck="false" data-search="許佩如">許佩如</td><td id="r13c4" class="editable" contenteditable="true" spellcheck="false" data-search="114">114</td><td id="r13c5" class="editable" contenteditable="true" spellcheck="false" data-search="簡凡書/呂明軒">簡凡書/呂明軒</td><td id="r13c6" class="editable" contenteditable="true" spellcheck="false" data-search="120">120</td><td id="r13c7" class="editable" contenteditable="true" spellcheck="false" data-search="陳慶芳">陳慶芳</td><td id="r13c8" class="editable" contenteditable="true" spellcheck="false" data-search="206">206</td><td id="r13c9" class="editable" contenteditable="true" spellcheck="false" data-search="黃瑞雯">黃瑞雯</td><td id="r13c10" class="editable" contenteditable="true" spellcheck="false" data-search="171">171</td><td id="r13c11" class="editable" contenteditable="true" spellcheck="false" data-search="周弘明">周弘明</td><td id="r13c12" class="editable" contenteditable="true" spellcheck="false" data-search="291">291</td><td id="r13c13" class="editable" contenteditable="true" spellcheck="false" data-search="廖志龍">廖志龍</td><td id="r13c14" class="editable" contenteditable="true" spellcheck="false" data-search="329">329</td><td id="r13c15" class="editable" contenteditable="true" spellcheck="false" data-search="守衛室">守衛室</td><td id="r13c16" class="editable" contenteditable="true" spellcheck="false" data-search="258">258</td></tr>
+<tr><td id="r14c1" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="半導體海外營業">半導體海外營業</td><td id="r14c3" class="editable" contenteditable="true" spellcheck="false" data-search="江虹燁">江虹燁</td><td id="r14c4" class="editable" contenteditable="true" spellcheck="false" data-search="222">222</td><td id="r14c5" class="editable" contenteditable="true" spellcheck="false" data-search="蕭智剛">蕭智剛</td><td id="r14c6" class="editable" contenteditable="true" spellcheck="false" data-search="367">367</td><td id="r14c7" class="editable" contenteditable="true" spellcheck="false" data-search="邱梓銨">邱梓銨</td><td id="r14c8" class="editable" contenteditable="true" spellcheck="false" data-search="265">265</td><td id="r14c9" class="editable" contenteditable="true" spellcheck="false" data-search="鄧渟穎">鄧渟穎</td><td id="r14c10" class="editable" contenteditable="true" spellcheck="false" data-search="186">186</td><td id="r14c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r14c12" class="editable" contenteditable="true" spellcheck="false" data-search="145">145</td><td id="r14c13" class="editable" contenteditable="true" spellcheck="false" data-search="沈興偉">沈興偉</td><td id="r14c14" class="editable" contenteditable="true" spellcheck="false" data-search="197">197</td><td id="r14c15" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r14c16" class="editable" contenteditable="true" spellcheck="false" data-search=""></td></tr>
+<tr><td id="r15c1" class="editable" contenteditable="true" spellcheck="false" data-search="黃姿瑛協理">黃姿瑛協理</td><td id="r15c2" class="editable" contenteditable="true" spellcheck="false" data-search="220">220</td><td id="r15c3" class="editable" contenteditable="true" spellcheck="false" data-search="黃淑琳">黃淑琳</td><td id="r15c4" class="editable" contenteditable="true" spellcheck="false" data-search="244">244</td><td id="r15c5" class="editable" contenteditable="true" spellcheck="false" data-search="徐岸祺">徐岸祺</td><td id="r15c6" class="editable" contenteditable="true" spellcheck="false" data-search="368">368</td><td id="r15c7" class="editable" contenteditable="true" spellcheck="false" data-search="李昇儒 ">李昇儒 </td><td id="r15c8" class="editable" contenteditable="true" spellcheck="false" data-search="163">163</td><td id="r15c9" class="editable" contenteditable="true" spellcheck="false" data-search="黃智堯">黃智堯</td><td id="r15c10" class="editable" contenteditable="true" spellcheck="false" data-search="187">187</td><td id="r15c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r15c12" class="editable" contenteditable="true" spellcheck="false" data-search="196">196</td><td id="r15c13" class="editable" contenteditable="true" spellcheck="false" data-search="王天均">王天均</td><td id="r15c14" class="editable" contenteditable="true" spellcheck="false" data-search="198">198</td><td id="r15c15" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="大量生技">大量生技</td></tr>
+<tr><td id="r16c1" class="editable" contenteditable="true" spellcheck="false" data-search="謝仁翔">謝仁翔</td><td id="r16c2" class="editable" contenteditable="true" spellcheck="false" data-search="371">371</td><td id="r16c3" class="editable" contenteditable="true" spellcheck="false" data-search="呂香君">呂香君</td><td id="r16c4" class="editable" contenteditable="true" spellcheck="false" data-search="224">224</td><td id="r16c5" class="editable" contenteditable="true" spellcheck="false" data-search="簡仲崑">簡仲崑</td><td id="r16c6" class="editable" contenteditable="true" spellcheck="false" data-search="369">369</td><td id="r16c7" class="editable" contenteditable="true" spellcheck="false" data-search="吳德欣">吳德欣</td><td id="r16c8" class="editable" contenteditable="true" spellcheck="false" data-search="267">267</td><td id="r16c9" class="editable" contenteditable="true" spellcheck="false" data-search="彭玉琴">彭玉琴</td><td id="r16c10" class="editable" contenteditable="true" spellcheck="false" data-search="271">271</td><td id="r16c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r16c12" class="editable" contenteditable="true" spellcheck="false" data-search="156">156</td><td id="r16c13" class="editable" contenteditable="true" spellcheck="false" data-search="張聰德">張聰德</td><td id="r16c14" class="editable" contenteditable="true" spellcheck="false" data-search="311">311</td><td id="r16c15" class="editable" rowspan="4" colspan="2" contenteditable="true" spellcheck="false" data-search="撥打555或588分機後，轉入大量生技語音系統，直撥下列分機   ">撥打555或588分機後，轉入大量生技語音系統，直撥下列分機   </td></tr>
+<tr><td id="r17c1" class="editable" contenteditable="true" spellcheck="false" data-search="謝穎姍">謝穎姍</td><td id="r17c2" class="editable" contenteditable="true" spellcheck="false" data-search="372">372</td><td id="r17c3" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r17c4" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r17c5" class="editable" contenteditable="true" spellcheck="false" data-search="陳秉諺">陳秉諺</td><td id="r17c6" class="editable" contenteditable="true" spellcheck="false" data-search="135">135</td><td id="r17c7" class="editable" contenteditable="true" spellcheck="false" data-search="陳麒富">陳麒富</td><td id="r17c8" class="editable" contenteditable="true" spellcheck="false" data-search="287">287</td><td id="r17c9" class="editable" contenteditable="true" spellcheck="false" data-search="碼頭">碼頭</td><td id="r17c10" class="editable" contenteditable="true" spellcheck="false" data-search="282">282</td><td id="r17c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r17c12" class="editable" contenteditable="true" spellcheck="false" data-search="225">225</td><td id="r17c13" class="editable" contenteditable="true" spellcheck="false" data-search="徐詵堯">徐詵堯</td><td id="r17c14" class="editable" contenteditable="true" spellcheck="false" data-search="320">320</td></tr>
+<tr><td id="r18c1" class="editable" contenteditable="true" spellcheck="false" data-search="蔡育庭">蔡育庭</td><td id="r18c2" class="editable" contenteditable="true" spellcheck="false" data-search="373">373</td><td id="r18c3" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r18c4" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r18c5" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r18c6" class="editable" contenteditable="true" spellcheck="false" data-search="193">193</td><td id="r18c7" class="editable" contenteditable="true" spellcheck="false" data-search="黃士恩">黃士恩</td><td id="r18c8" class="editable" contenteditable="true" spellcheck="false" data-search="297">297</td><td id="r18c9" class="editable" contenteditable="true" spellcheck="false" data-search="鈑金區">鈑金區</td><td id="r18c10" class="editable" contenteditable="true" spellcheck="false" data-search="273">273</td><td id="r18c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r18c12" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r18c13" class="editable" contenteditable="true" spellcheck="false" data-search="張清沱">張清沱</td><td id="r18c14" class="editable" contenteditable="true" spellcheck="false" data-search="333">333</td></tr>
+<tr><td id="r19c1" class="editable" contenteditable="true" spellcheck="false" data-search="徐岸祺">徐岸祺</td><td id="r19c2" class="editable" contenteditable="true" spellcheck="false" data-search="340">340</td><td id="r19c3" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="財務部">財務部</td><td id="r19c5" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r19c6" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r19c7" class="editable" contenteditable="true" spellcheck="false" data-search="林裕傑">林裕傑</td><td id="r19c8" class="editable" contenteditable="true" spellcheck="false" data-search="214">214</td><td id="r19c9" class="editable" contenteditable="true" spellcheck="false" data-search="(大)會議室">(大)會議室</td><td id="r19c10" class="editable" contenteditable="true" spellcheck="false" data-search="211">211</td><td id="r19c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r19c12" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r19c13" class="editable" contenteditable="true" spellcheck="false" data-search="蔡承哲">蔡承哲</td><td id="r19c14" class="editable" contenteditable="true" spellcheck="false" data-search="332">332</td></tr>
+<tr><td id="r20c1" class="editable" contenteditable="true" spellcheck="false" data-search="夏瑀芯">夏瑀芯</td><td id="r20c2" class="editable" contenteditable="true" spellcheck="false" data-search="377">377</td><td id="r20c3" class="editable" contenteditable="true" spellcheck="false" data-search="黃麗芳財務長">黃麗芳財務長</td><td id="r20c4" class="editable" contenteditable="true" spellcheck="false" data-search="131">131</td><td id="r20c5" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r20c6" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r20c7" class="editable" contenteditable="true" spellcheck="false" data-search="張躍馨">張躍馨</td><td id="r20c8" class="editable" contenteditable="true" spellcheck="false" data-search="229">229</td><td id="r20c9" class="editable" contenteditable="true" spellcheck="false" data-search="二樓倉庫">二樓倉庫</td><td id="r20c10" class="editable" contenteditable="true" spellcheck="false" data-search="274">274</td><td id="r20c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r20c12" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r20c13" class="editable" contenteditable="true" spellcheck="false" data-search="謝翔宇">謝翔宇</td><td id="r20c14" class="editable" contenteditable="true" spellcheck="false" data-search="338">338</td><td id="r20c15" class="editable" contenteditable="true" spellcheck="false" data-search="游善溥 總經理">游善溥 總經理</td><td id="r20c16" class="editable" contenteditable="true" spellcheck="false" data-search="613">613</td></tr>
+<tr><td id="r21c1" class="g editable" contenteditable="true" spellcheck="false" data-search="資訊室">資訊室</td><td id="r21c2" class="g editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r21c3" class="editable" contenteditable="true" spellcheck="false" data-search="陳依琳經理">陳依琳經理</td><td id="r21c4" class="editable" contenteditable="true" spellcheck="false" data-search="248">248</td><td id="r21c5" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="品保部">品保部</td><td id="r21c7" class="editable" contenteditable="true" spellcheck="false" data-search="孫忠毅   ">孫忠毅   </td><td id="r21c8" class="editable" contenteditable="true" spellcheck="false" data-search="215">215</td><td id="r21c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r21c10" class="editable" contenteditable="true" spellcheck="false" data-search="233">233</td><td id="r21c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r21c12" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r21c13" class="editable" contenteditable="true" spellcheck="false" data-search="徐永承">徐永承</td><td id="r21c14" class="editable" contenteditable="true" spellcheck="false" data-search="335">335</td><td id="r21c15" class="editable" contenteditable="true" spellcheck="false" data-search="林泉澔 經理terry">林泉澔 經理Terry</td><td id="r21c16" class="editable" contenteditable="true" spellcheck="false" data-search="612">612</td></tr>
+<tr><td id="r22c1" class="editable" contenteditable="true" spellcheck="false" data-search="陳昆佑">陳昆佑</td><td id="r22c2" class="editable" contenteditable="true" spellcheck="false" data-search="234">234</td><td id="r22c3" class="editable" contenteditable="true" spellcheck="false" data-search="陳俊谷">陳俊谷</td><td id="r22c4" class="editable" contenteditable="true" spellcheck="false" data-search="232">232</td><td id="r22c5" class="editable" contenteditable="true" spellcheck="false" data-search="林政緯經理">林政緯經理</td><td id="r22c6" class="editable" contenteditable="true" spellcheck="false" data-search="151">151</td><td id="r22c7" class="editable" contenteditable="true" spellcheck="false" data-search="邱繼源   ">邱繼源   </td><td id="r22c8" class="editable" contenteditable="true" spellcheck="false" data-search="264">264</td><td id="r22c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r22c10" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r22c11" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="生產部-現場">生產部-現場</td><td id="r22c13" class="editable" contenteditable="true" spellcheck="false" data-search="蘇世賢">蘇世賢</td><td id="r22c14" class="editable" contenteditable="true" spellcheck="false" data-search="336">336</td><td id="r22c15" class="editable" contenteditable="true" spellcheck="false" data-search="陳祈榮 經理jacky">陳祈榮 經理Jacky</td><td id="r22c16" class="editable" contenteditable="true" spellcheck="false" data-search="616">616</td></tr>
+<tr><td id="r23c1" class="editable" contenteditable="true" spellcheck="false" data-search="資訊機房">資訊機房</td><td id="r23c2" class="editable" contenteditable="true" spellcheck="false" data-search="266">266</td><td id="r23c3" class="editable" contenteditable="true" spellcheck="false" data-search="陳佩秀">陳佩秀</td><td id="r23c4" class="editable" contenteditable="true" spellcheck="false" data-search="191">191</td><td id="r23c5" class="editable" contenteditable="true" spellcheck="false" data-search="徐莉婷">徐莉婷</td><td id="r23c6" class="editable" contenteditable="true" spellcheck="false" data-search="173">173</td><td id="r23c7" class="editable" contenteditable="true" spellcheck="false" data-search="李昀達">李昀達</td><td id="r23c8" class="editable" contenteditable="true" spellcheck="false" data-search="126">126</td><td id="r23c9" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="生管課">生管課</td><td id="r23c11" class="editable" contenteditable="true" spellcheck="false" data-search="徐聖雄">徐聖雄</td><td id="r23c12" class="editable" contenteditable="true" spellcheck="false" data-search="161">161</td><td id="r23c13" class="editable" contenteditable="true" spellcheck="false" data-search="葉承軒">葉承軒</td><td id="r23c14" class="editable" contenteditable="true" spellcheck="false" data-search="331">331</td><td id="r23c15" class="editable" contenteditable="true" spellcheck="false" data-search="邱冠中 tim">邱冠中 Tim</td><td id="r23c16" class="editable" contenteditable="true" spellcheck="false" data-search="614">614</td></tr>
+<tr><td id="r24c1" class="editable" contenteditable="true" spellcheck="false" data-search="備援機房">備援機房</td><td id="r24c2" class="editable" contenteditable="true" spellcheck="false" data-search="152">152</td><td id="r24c3" class="editable" contenteditable="true" spellcheck="false" data-search="蘇鈺鈴">蘇鈺鈴</td><td id="r24c4" class="editable" contenteditable="true" spellcheck="false" data-search="179">179</td><td id="r24c5" class="editable" contenteditable="true" spellcheck="false" data-search="邱晨曦">邱晨曦</td><td id="r24c6" class="editable" contenteditable="true" spellcheck="false" data-search="124">124</td><td id="r24c7" class="editable" contenteditable="true" spellcheck="false" data-search="鄭鈞元">鄭鈞元</td><td id="r24c8" class="editable" contenteditable="true" spellcheck="false" data-search="376">376</td><td id="r24c9" class="editable" contenteditable="true" spellcheck="false" data-search="高豪賢">高豪賢</td><td id="r24c10" class="editable" contenteditable="true" spellcheck="false" data-search="143">143</td><td id="r24c11" class="editable" contenteditable="true" spellcheck="false" data-search="劉信良">劉信良</td><td id="r24c12" class="editable" contenteditable="true" spellcheck="false" data-search="283">283</td><td id="r24c13" class="editable" contenteditable="true" spellcheck="false" data-search="呂政坤">呂政坤</td><td id="r24c14" class="editable" contenteditable="true" spellcheck="false" data-search="247">247</td><td id="r24c15" class="editable" contenteditable="true" spellcheck="false" data-search="李蘊家 averi">李蘊家 Averi</td><td id="r24c16" class="editable" contenteditable="true" spellcheck="false" data-search="618">618</td></tr>
+<tr><td id="r25c1" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r25c2" class="editable" contenteditable="true" spellcheck="false" data-search="308">308</td><td id="r25c3" class="editable" contenteditable="true" spellcheck="false" data-search="周雅芳">周雅芳</td><td id="r25c4" class="editable" contenteditable="true" spellcheck="false" data-search="230">230</td><td id="r25c5" class="editable" contenteditable="true" spellcheck="false" data-search="龔雙文">龔雙文</td><td id="r25c6" class="editable" contenteditable="true" spellcheck="false" data-search="116">116</td><td id="r25c7" class="editable" contenteditable="true" spellcheck="false" data-search="王璿豪">王璿豪</td><td id="r25c8" class="editable" contenteditable="true" spellcheck="false" data-search="375">375</td><td id="r25c9" class="editable" contenteditable="true" spellcheck="false" data-search="黃進禧">黃進禧</td><td id="r25c10" class="editable" contenteditable="true" spellcheck="false" data-search="201">201</td><td id="r25c11" class="editable" contenteditable="true" spellcheck="false" data-search="整備室">整備室</td><td id="r25c12" class="editable" contenteditable="true" spellcheck="false" data-search="164">164</td><td id="r25c13" class="editable" contenteditable="true" spellcheck="false" data-search="謝忠騰">謝忠騰</td><td id="r25c14" class="editable" contenteditable="true" spellcheck="false" data-search="322">322</td><td id="r25c15" class="editable" contenteditable="true" spellcheck="false" data-search="張芮婕 jessica">張芮婕 Jessica</td><td id="r25c16" class="editable" contenteditable="true" spellcheck="false" data-search="620">620</td></tr>
+<tr><td id="r26c1" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r26c2" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r26c3" class="editable" contenteditable="true" spellcheck="false" data-search="林靖維">林靖維</td><td id="r26c4" class="editable" contenteditable="true" spellcheck="false" data-search="189">189</td><td id="r26c5" class="editable" contenteditable="true" spellcheck="false" data-search="測量室(林哲偉.黃鴻韜)">測量室(林哲偉.黃鴻韜)</td><td id="r26c6" class="editable" contenteditable="true" spellcheck="false" data-search="158">158</td><td id="r26c7" class="editable" contenteditable="true" spellcheck="false" data-search="賴證皓">賴證皓</td><td id="r26c8" class="editable" contenteditable="true" spellcheck="false" data-search="154">154</td><td id="r26c9" class="editable" contenteditable="true" spellcheck="false" data-search="江甫修">江甫修</td><td id="r26c10" class="editable" contenteditable="true" spellcheck="false" data-search="144">144</td><td id="r26c11" class="editable" contenteditable="true" spellcheck="false" data-search="調漆室">調漆室</td><td id="r26c12" class="editable" contenteditable="true" spellcheck="false" data-search="284">284</td><td id="r26c13" class="editable" contenteditable="true" spellcheck="false" data-search="郭俊佑">郭俊佑</td><td id="r26c14" class="editable" contenteditable="true" spellcheck="false" data-search="323">323</td><td id="r26c15" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r26c16" class="editable" contenteditable="true" spellcheck="false" data-search=""></td></tr>
+<tr><td id="r27c1" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r27c2" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r27c3" class="editable" contenteditable="true" spellcheck="false" data-search="林艷">林艷</td><td id="r27c4" class="editable" contenteditable="true" spellcheck="false" data-search="255">255</td><td id="r27c5" class="editable" contenteditable="true" spellcheck="false" data-search="三次元(詹世安.鄒承祐)">三次元(詹世安.鄒承祐)</td><td id="r27c6" class="editable" contenteditable="true" spellcheck="false" data-search="270">270</td><td id="r27c7" class="editable" contenteditable="true" spellcheck="false" data-search="李玉紅">李玉紅</td><td id="r27c8" class="editable" contenteditable="true" spellcheck="false" data-search="228">228</td><td id="r27c9" class="editable" contenteditable="true" spellcheck="false" data-search="蔡憶潔">蔡憶潔</td><td id="r27c10" class="editable" contenteditable="true" spellcheck="false" data-search="141">141</td><td id="r27c11" class="editable" contenteditable="true" spellcheck="false" data-search="組立離線區">組立離線區</td><td id="r27c12" class="editable" contenteditable="true" spellcheck="false" data-search="150">150</td><td id="r27c13" class="editable" contenteditable="true" spellcheck="false" data-search="王士豪">王士豪</td><td id="r27c14" class="editable" contenteditable="true" spellcheck="false" data-search="316">316</td><td id="r27c15" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r27c16" class="editable" contenteditable="true" spellcheck="false" data-search=""></td></tr>
+<tr><td id="r28c1" class="g editable" contenteditable="true" spellcheck="false" data-search="管理部">管理部</td><td id="r28c2" class="g editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r28c3" class="g editable" colspan="2" contenteditable="true" spellcheck="false" data-search="人資">人資</td><td id="r28c5" class="editable" contenteditable="true" spellcheck="false" data-search="公用">公用</td><td id="r28c6" class="editable" contenteditable="true" spellcheck="false" data-search="109">109</td><td id="r28c7" class="editable" contenteditable="true" spellcheck="false" data-search="張秀玉">張秀玉</td><td id="r28c8" class="editable" contenteditable="true" spellcheck="false" data-search="251">251</td><td id="r28c9" class="editable" contenteditable="true" spellcheck="false" data-search="吳美珍">吳美珍</td><td id="r28c10" class="editable" contenteditable="true" spellcheck="false" data-search="272">272</td><td id="r28c11" class="editable" contenteditable="true" spellcheck="false" data-search="耗材區">耗材區</td><td id="r28c12" class="editable" contenteditable="true" spellcheck="false" data-search="160">160</td><td id="r28c13" class="editable" contenteditable="true" spellcheck="false" data-search="劉聖哲">劉聖哲</td><td id="r28c14" class="editable" contenteditable="true" spellcheck="false" data-search="319">319</td><td id="r28c15" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r28c16" class="editable" contenteditable="true" spellcheck="false" data-search=""></td></tr>
+<tr><td id="r29c1" class="editable" contenteditable="true" spellcheck="false" data-search="黃贏震">黃贏震</td><td id="r29c2" class="editable" contenteditable="true" spellcheck="false" data-search="105">105</td><td id="r29c3" class="editable" contenteditable="true" spellcheck="false" data-search="曾于恒">曾于恒</td><td id="r29c4" class="editable" contenteditable="true" spellcheck="false" data-search="118">118</td><td id="r29c5" class="editable" contenteditable="true" spellcheck="false" data-search="公用">公用</td><td id="r29c6" class="editable" contenteditable="true" spellcheck="false" data-search="217">217</td><td id="r29c7" class="editable" contenteditable="true" spellcheck="false" data-search="簡苗純 ">簡苗純 </td><td id="r29c8" class="editable" contenteditable="true" spellcheck="false" data-search="250">250</td><td id="r29c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r29c10" class="editable" contenteditable="true" spellcheck="false" data-search="167">167</td><td id="r29c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r29c12" class="editable" contenteditable="true" spellcheck="false" data-search="159">159</td><td id="r29c13" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r29c14" class="editable" contenteditable="true" spellcheck="false" data-search="337">337</td><td id="r29c15" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r29c16" class="editable" contenteditable="true" spellcheck="false" data-search=""></td></tr>
+<tr><td id="r30c1" class="editable" contenteditable="true" spellcheck="false" data-search="吳惠凌">吳惠凌</td><td id="r30c2" class="editable" contenteditable="true" spellcheck="false" data-search="121">121</td><td id="r30c3" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r30c4" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r30c5" class="editable" contenteditable="true" spellcheck="false" data-search="公用">公用</td><td id="r30c6" class="editable" contenteditable="true" spellcheck="false" data-search="192">192</td><td id="r30c7" class="editable" contenteditable="true" spellcheck="false" data-search="王麗媛">王麗媛</td><td id="r30c8" class="editable" contenteditable="true" spellcheck="false" data-search="129">129</td><td id="r30c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r30c10" class="editable" contenteditable="true" spellcheck="false" data-search="207">207</td><td id="r30c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r30c12" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r30c13" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r30c14" class="editable" contenteditable="true" spellcheck="false" data-search="317">317</td><td id="r30c15" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r30c16" class="editable" contenteditable="true" spellcheck="false" data-search=""></td></tr>
+<tr><td id="r31c1" class="editable" contenteditable="true" spellcheck="false" data-search="王泰華">王泰華</td><td id="r31c2" class="editable" contenteditable="true" spellcheck="false" data-search="385">385</td><td id="r31c3" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r31c4" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r31c5" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r31c6" class="editable" contenteditable="true" spellcheck="false" data-search="172">172</td><td id="r31c7" class="editable" contenteditable="true" spellcheck="false" data-search="潔淨室1 (黃誌賢.李庭維)">潔淨室1 (黃誌賢.李庭維)</td><td id="r31c8" class="editable" contenteditable="true" spellcheck="false" data-search="501">501</td><td id="r31c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r31c10" class="editable" contenteditable="true" spellcheck="false" data-search="227">227</td><td id="r31c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r31c12" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r31c13" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r31c14" class="editable" contenteditable="true" spellcheck="false" data-search="324">324</td><td id="r31c15" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r31c16" class="editable" contenteditable="true" spellcheck="false" data-search=""></td></tr>
+<tr><td id="r32c1" class="editable" contenteditable="true" spellcheck="false" data-search="王恒星">王恒星</td><td id="r32c2" class="editable" contenteditable="true" spellcheck="false" data-search="177">177</td><td id="r32c3" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r32c4" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r32c5" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r32c6" class="editable" contenteditable="true" spellcheck="false" data-search="385">385</td><td id="r32c7" class="editable" contenteditable="true" spellcheck="false" data-search="潔淨室2">潔淨室2</td><td id="r32c8" class="editable" contenteditable="true" spellcheck="false" data-search="502">502</td><td id="r32c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r32c10" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r32c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r32c12" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r32c13" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r32c14" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r32c15" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r32c16" class="editable" contenteditable="true" spellcheck="false" data-search=""></td></tr>
+<tr><td id="r33c1" class="editable" contenteditable="true" spellcheck="false" data-search="陳弘迪">陳弘迪</td><td id="r33c2" class="editable" contenteditable="true" spellcheck="false" data-search="185">185</td><td id="r33c3" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r33c4" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r33c5" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r33c6" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r33c7" class="editable" contenteditable="true" spellcheck="false" data-search="潔淨室3">潔淨室3</td><td id="r33c8" class="editable" contenteditable="true" spellcheck="false" data-search="503">503</td><td id="r33c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r33c10" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r33c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r33c12" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r33c13" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r33c14" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r33c15" class="b editable" rowspan="2" colspan="2" contenteditable="true" spellcheck="false" data-search="（半導體）高雄辦事處: 811高雄市楠梓區壽豐路292號">（半導體）高雄辦事處: 811高雄市楠梓區壽豐路292號</td></tr>
+<tr><td id="r34c1" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r34c2" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r34c3" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r34c4" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r34c5" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r34c6" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r34c7" class="editable" contenteditable="true" spellcheck="false" data-search="研發會議室">研發會議室</td><td id="r34c8" class="editable" contenteditable="true" spellcheck="false" data-search="202">202</td><td id="r34c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r34c10" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r34c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r34c12" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r34c13" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r34c14" class="editable" contenteditable="true" spellcheck="false" data-search=""></td></tr>
+<tr><td id="r35c1" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c2" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c3" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c4" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c5" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c6" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c7" class="editable" contenteditable="true" spellcheck="false" data-search="分析電腦">分析電腦</td><td id="r35c8" class="editable" contenteditable="true" spellcheck="false" data-search="159">159</td><td id="r35c9" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c10" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c11" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c12" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c13" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c14" class="editable" contenteditable="true" spellcheck="false" data-search=""></td><td id="r35c15" class="editable" contenteditable="true" spellcheck="false" data-search="2026-08-03">2026-08-03</td><td id="r35c16" class="editable" contenteditable="true" spellcheck="false" data-search="製">製</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
     </main>
 
-    <!-- 管理員密碼 Modal -->
-    <div id="loginModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300">
-        <div class="glass-panel p-8 rounded-2xl w-full max-w-sm transform scale-95 transition-transform duration-300" id="loginModalContent">
-            <h3 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="ph ph-lock text-primary-500"></i> 管理員登入</h3>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">請輸入管理密碼以啟用編輯、匯出與匯入功能。</p>
-            <input type="password" id="adminPwdInput" class="w-full px-4 py-2 mb-4 rounded-lg border border-gray-300 dark:border-gray-600 bg-white/50 dark:bg-gray-800/50 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all" placeholder="輸入密碼">
-            <div class="flex gap-3 justify-end">
-                <button id="cancelLoginBtn" class="px-4 py-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">取消</button>
-                <button id="confirmLoginBtn" class="px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg transition-colors shadow-md shadow-primary-500/30">登入</button>
-            </div>
+    <!-- ============ RIGHT RAIL ============ -->
+    <aside class="panel rail" id="rightRail">
+      <div class="section-label">管理員 Admin</div>
+      <div id="adminLoginView">
+        <div class="field">
+          <input type="password" id="adminPassInput" placeholder="請輸入管理密碼" autocomplete="off">
         </div>
-    </div>
+        <button type="button" class="btn primary" id="adminLoginBtn" style="margin-top:8px;">🔑　登入管理員</button>
+        <div id="adminLoginMsg" style="font-size:12px; color:var(--danger); min-height:16px; margin-top:4px;"></div>
+      </div>
+      <div id="adminLoggedView" style="display:none;">
+        <div class="hint" style="margin-bottom:8px;">✅　已登入管理員權限</div>
+        <button type="button" class="btn ghost" id="adminLogoutBtn">🚪　登出管理員</button>
+      </div>
 
-    <!-- 人員編輯/新增 Modal -->
-    <div id="personModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300">
-        <div class="glass-panel p-6 sm:p-8 rounded-2xl w-full max-w-md transform scale-95 transition-transform duration-300" id="personModalContent">
-            <h3 class="text-xl font-bold mb-4 flex items-center gap-2" id="personModalTitle"><i class="ph ph-user-plus text-primary-500"></i> 新增人員</h3>
-            <form id="personForm" class="space-y-4">
-                <input type="hidden" id="editPersonId">
-                <div>
-                    <label class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">部門單位 *</label>
-                    <input type="text" id="editDept" required class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white/50 dark:bg-gray-800/50 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">姓名 *</label>
-                    <input type="text" id="editName" required class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white/50 dark:bg-gray-800/50 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">分機號碼 *</label>
-                    <input type="text" id="editExt" required class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white/50 dark:bg-gray-800/50 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all">
-                </div>
-                <div class="flex items-center gap-2 pt-2">
-                    <input type="checkbox" id="editIsWindow" class="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 rounded focus:ring-primary-500 dark:focus:ring-primary-600 focus:ring-2 dark:bg-gray-700 dark:border-gray-600 cursor-pointer">
-                    <label for="editIsWindow" class="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">設為聯絡窗口</label>
-                </div>
-            </form>
-            <div class="flex gap-3 justify-end mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
-                <button id="cancelPersonBtn" class="px-4 py-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">取消</button>
-                <button id="savePersonBtn" class="px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg transition-colors shadow-md shadow-primary-500/30">儲存</button>
-            </div>
+      <div class="section-label" style="margin-top:14px;">操作 Actions</div>
+      <button type="button" class="btn primary" id="printBtn">🖨　列印</button>
+      <button type="button" class="btn primary" id="pdfBtn" style="margin-top:8px;">📄　匯出 PDF</button>
+
+      <div id="adminOnlyActions" style="display:none;">
+        <button type="button" class="btn ghost" id="exportXlsxBtn" style="margin-top:8px;">⬇　匯出 Excel</button>
+        <button type="button" class="btn ghost" id="importXlsxBtn" style="margin-top:8px;">⬆　匯入 Excel（全覆蓋）</button>
+        <input type="file" id="importXlsxInput" accept=".xlsx" style="display:none;">
+        <button type="button" class="btn mail" id="composeMailBtn" style="margin-top:8px;">✉　點擊新增電子郵件</button>
+        <button type="button" class="btn danger" id="resetBtn" style="margin-top:8px;">↺　還原原始資料</button>
+      </div>
+
+      <span id="saveStatus"></span>
+
+      <div class="footnote">v2.0 · Premium Directory UI</div>
+    </aside>
+
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+  /* ============================================================
+     ▼▼▼ 新增區塊：GAS + Google Sheet 後端雲端同步設定 ▼▼▼
+     ============================================================
+     1. 部署完成 GAS 後端（Code.gs）後，把「網頁應用程式網址」貼到
+        下面 GAS_URL 這一行的單引號中間即可（結尾通常是 /exec）。
+     2. 開啟頁面時會自動從 Google 試算表讀取最新資料並套用到表格上；
+        離開／關閉頁面時，會自動把目前資料整批上傳回 Google 試算表，
+        達到「開啟自動讀取、結束自動上傳」的全自動同步。
+     3. 若 GAS_URL 尚未設定，或雲端連線失敗，系統會自動略過同步，
+        原本的 localStorage 本機儲存機制完全不受影響、照常運作，
+        不會刪除或改變既有任何功能。
+  ============================================================ */
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbznSxeCLXJ3SaqoT3dRMvlCH_cN5ontilbN9uhVGMXuMVdKN8eexlNnknl3w8sx9ocpFA/exec'; // 👈 請把你的 GAS 網頁應用程式網址貼在這裡
+  const GAS_SHEET_NAME = '分機表'; // 對應 GAS 後端要讀寫的工作表（分頁）名稱
+
+  function isGasConfigured(){
+    return typeof GAS_URL === 'string' && GAS_URL.indexOf('http') === 0;
+  }
+
+  // 開啟頁面時：從 Google 試算表讀取最新資料，套用到表格與 localStorage
+  async function gasLoadFromSheet(){
+    if(!isGasConfigured()) return;
+    try{
+      const url = GAS_URL + '?action=load&sheet=' + encodeURIComponent(GAS_SHEET_NAME) + '&_=' + Date.now();
+      const res = await fetch(url, { method:'GET' });
+      const json = await res.json();
+      if(json.status !== 'ok' || !json.data) return;
+
+      let saved = {};
+      try{ saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }catch(err){ saved = {}; }
+
+      Object.keys(json.data).forEach(id => {
+        const td = document.getElementById(id);
+        const v = json.data[id];
+        if(td){
+          td.textContent = v;
+          td.setAttribute('data-search', String(v).trim().toLowerCase());
+          markNumeric(td);
+        }
+        saved[id] = v;
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+
+      countExtensions();
+      fitToStage();
+      if(saveStatus){
+        saveStatus.textContent = '已從雲端同步 ✓';
+        clearTimeout(saveStatus._t);
+        saveStatus._t = setTimeout(() => { saveStatus.textContent = ''; }, 2000);
+      }
+    } catch(err){
+      console.warn('GAS 讀取失敗，改用本機資料：', err);
+    }
+  }
+
+  // 離開／關閉頁面時：把目前所有儲存格資料整批上傳回 Google 試算表
+  function gasSaveToSheet(){
+    if(!isGasConfigured()) return;
+    let saved = {};
+    try{ saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }catch(err){ saved = {}; }
+    const payload = JSON.stringify({ action:'save', sheet: GAS_SHEET_NAME, data: saved });
+    try{
+      // sendBeacon 在頁面關閉當下仍能可靠送出請求，且不會阻擋卸載流程
+      navigator.sendBeacon(GAS_URL, new Blob([payload], { type:'text/plain;charset=UTF-8' }));
+    } catch(err){
+      console.warn('GAS 上傳失敗：', err);
+    }
+  }
+  window.addEventListener('beforeunload', gasSaveToSheet);
+  window.addEventListener('pagehide', gasSaveToSheet);
+
+  // 管理員登入密碼驗證改由後端處理（密碼不放在前端原始碼中）
+  async function gasVerifyAdminPassword(password){
+    if(!isGasConfigured()){
+      console.warn('尚未設定 GAS_URL，無法連線後端驗證管理員密碼。');
+      return false;
+    }
+    try{
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'login', password: password })
+      });
+      const json = await res.json();
+      return json.status === 'ok';
+    } catch(err){
+      console.warn('GAS 密碼驗證失敗：', err);
+      return false;
+    }
+  }
+  /* ▲▲▲ 新增區塊結束 ▲▲▲ */
+
+  /* ============ Theme ============ */
+  const root = document.documentElement;
+  const themeSwitch = document.getElementById('themeSwitch');
+  const themeLabel = document.getElementById('themeLabel');
+  const THEME_KEY = 'extTableTheme_v1';
+
+  function applyTheme(t){
+    root.setAttribute('data-theme', t);
+    themeLabel.textContent = t === 'dark' ? '深色模式' : '淺色模式';
+    localStorage.setItem(THEME_KEY, t);
+    setTimeout(fitToStage, 460);
+  }
+  themeSwitch.addEventListener('click', () => {
+    const cur = root.getAttribute('data-theme');
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  });
+  applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+
+  /* ============ 3D tilt on hover (buttons / logo) ============ */
+  document.querySelectorAll('.btn, .tilt').forEach(el => {
+    el.addEventListener('mousemove', (e) => {
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      el.style.transform = `perspective(500px) rotateX(${(-y*10).toFixed(2)}deg) rotateY(${(x*10).toFixed(2)}deg) translateZ(2px)`;
+    });
+    el.addEventListener('mouseleave', () => { el.style.transform = ''; });
+  });
+
+  /* ============ Layout ============ */
+  const searchBox = document.getElementById('searchBox');
+  const clearBtn = document.getElementById('clearBtn');
+  const printBtn = document.getElementById('printBtn');
+  const pdfBtn = document.getElementById('pdfBtn');
+  const exportXlsxBtn = document.getElementById('exportXlsxBtn');
+  const importXlsxBtn = document.getElementById('importXlsxBtn');
+  const importXlsxInput = document.getElementById('importXlsxInput');
+  const composeMailBtn = document.getElementById('composeMailBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const matchCount = document.getElementById('matchCount');
+  const resultList = document.getElementById('resultList');
+  const saveStatus = document.getElementById('saveStatus');
+  const table = document.getElementById('extTable');
+  const stage = document.getElementById('stage');
+  const scaleWrap = document.getElementById('scaleWrap');
+  const allRows = Array.from(table.querySelectorAll('tr'));
+  const dataRows = allRows.slice(2);
+  const STORAGE_KEY = 'extTableEdits_v1';
+  const extCountEl = document.getElementById('extCount');
+
+  function fitToStage(){
+    scaleWrap.style.transform = 'none';
+    const stageRect = stage.getBoundingClientRect();
+    const wrapRect = scaleWrap.getBoundingClientRect();
+    const availW = stageRect.width - 8;
+    const availH = stageRect.height - 8;
+    const naturalW = wrapRect.width;
+    const naturalH = wrapRect.height;
+    if(naturalW === 0 || naturalH === 0) return;
+    const scale = Math.min(availW / naturalW, availH / naturalH);
+    scaleWrap.style.transform = 'scale(' + scale + ')';
+  }
+  window.addEventListener('resize', fitToStage);
+  window.addEventListener('load', fitToStage);
+  setTimeout(fitToStage, 60);
+  setTimeout(fitToStage, 400);
+
+  function countExtensions(){
+    let n = 0;
+    dataRows.forEach(row => {
+      Array.from(row.children).forEach(td => {
+        const v = (td.textContent || '').trim();
+        if(/^\d{3,4}$/.test(v)) n++;
+      });
+    });
+    extCountEl.textContent = n;
+  }
+
+  /* ---------- 建立「單位 / 姓名 / 分機」對照結構（只需計算一次，文字內容即時讀取） ---------- */
+  const LANES = 8; // 16 欄，每 2 欄一組（姓名＋分機）
+  const cellGrid = []; // cellGrid[rowIndex][col] -> td（1~16），已還原 rowspan/colspan 佔位
+  (function buildGrid(){
+    const occupied = {}; // occupied[col] = { remainingRows, td }
+    allRows.forEach((tr) => {
+      const rowCells = new Array(17).fill(null);
+      for(let c = 1; c <= 16; c++){
+        if(occupied[c] && occupied[c].remainingRows > 0){
+          rowCells[c] = occupied[c].td;
+          occupied[c].remainingRows--;
+          if(occupied[c].remainingRows <= 0) delete occupied[c];
+        }
+      }
+      let col = 1;
+      Array.from(tr.children).forEach(td => {
+        while(col <= 16 && rowCells[col]) col++;
+        const colSpan = parseInt(td.getAttribute('colspan') || '1', 10);
+        const rowSpan = parseInt(td.getAttribute('rowspan') || '1', 10);
+        for(let c = col; c < col + colSpan && c <= 16; c++){ rowCells[c] = td; }
+        if(rowSpan > 1){
+          for(let c = col; c < col + colSpan && c <= 16; c++){
+            occupied[c] = { remainingRows: rowSpan - 1, td };
+          }
+        }
+        col += colSpan;
+      });
+      cellGrid.push(rowCells);
+    });
+  })();
+
+  // laneBlocks[lane] = [{ headerTds:[...], records:[{nameTd, extTd}] }, ...]
+  const laneBlocks = Array.from({ length: LANES }, () => []);
+  (function buildBlocks(){
+    const processedKeys = new Set();
+    const current = Array.from({ length: LANES }, () => ({ headerTds: [], records: [] }));
+    for(let rIdx = 2; rIdx < cellGrid.length; rIdx++){
+      for(let L = 0; L < LANES; L++){
+        const c1 = 2 * L + 1, c2 = 2 * L + 2;
+        const tdA = cellGrid[rIdx][c1], tdB = cellGrid[rIdx][c2];
+        if(!tdA && !tdB) continue;
+        const key = L + ':' + (tdA ? tdA.id : '') + '|' + (tdB ? tdB.id : '');
+        if(processedKeys.has(key)) continue;
+        processedKeys.add(key);
+        const isHeader = (tdA && tdA.classList.contains('g')) || (tdB && tdB.classList.contains('g'));
+        if(isHeader){
+          laneBlocks[L].push(current[L]);
+          current[L] = { headerTds: [], records: [] };
+          if(tdA) current[L].headerTds.push(tdA);
+          if(tdB && tdB !== tdA) current[L].headerTds.push(tdB);
+        } else {
+          current[L].records.push({ nameTd: tdA, extTd: tdB });
+        }
+      }
+    }
+    for(let L = 0; L < LANES; L++){ laneBlocks[L].push(current[L]); }
+  })();
+
+  // 這些屬於頁尾備註（辦事處地址／製表日期／製表人），不屬於任何單位的人員資料，
+  // 結構上雖落在「大量生技」欄位下方，但語意上應排除，不計入單位查詢結果
+  const NOTE_EXCLUDE_IDS = new Set(['r33c15', 'r35c15', 'r35c16']);
+
+  function buildRecords(){
+    const records = [];
+    laneBlocks.forEach(blocks => {
+      blocks.forEach(block => {
+        const dept = block.headerTds.map(td => td.textContent.trim()).filter(Boolean).join('');
+        block.records.forEach(r => {
+          if((r.nameTd && NOTE_EXCLUDE_IDS.has(r.nameTd.id)) || (r.extTd && NOTE_EXCLUDE_IDS.has(r.extTd.id))) return;
+          const name = r.nameTd ? r.nameTd.textContent.trim() : '';
+          const sameCell = r.nameTd && r.extTd && r.nameTd === r.extTd;
+          const ext = (!sameCell && r.extTd) ? r.extTd.textContent.trim() : '';
+          if(!name && !ext) return;
+          records.push({
+            dept, name, ext,
+            nameId: r.nameTd ? r.nameTd.id : null,
+            extId: r.extTd ? r.extTd.id : null,
+            deptTds: block.headerTds
+          });
+        });
+      });
+    });
+    return records;
+  }
+
+  function escapeHtml(s){
+    return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  /* ---------- 搜尋 / 高亮 ---------- */
+  function clearHighlights(){
+    table.querySelectorAll('td.hit').forEach(td => td.classList.remove('hit'));
+  }
+
+  function doSearch(){
+    const qRaw = searchBox.value.trim();
+    const q = qRaw.toLowerCase();
+    clearHighlights();
+    if(!qRaw){
+      matchCount.textContent = '';
+      resultList.style.display = 'none';
+      resultList.innerHTML = '';
+      return;
+    }
+
+    const records = buildRecords();
+    const isNumeric = /^\d+$/.test(qRaw);
+    let matched = [];
+
+    if(isNumeric){
+      // 2-2 輸入分機號碼：找出該分機所屬單位與姓名（先精準比對，找不到再模糊比對）
+      matched = records.filter(r => r.ext === qRaw);
+      if(matched.length === 0) matched = records.filter(r => r.ext.includes(qRaw));
+    } else {
+      // 2-1 輸入單位名稱：顯示該單位所有人名與分機
+      const deptMatched = records.filter(r => r.dept && r.dept.toLowerCase().includes(q));
+      if(deptMatched.length > 0){
+        matched = deptMatched;
+      } else {
+        // 2-3 一般文字：姓名／單位／分機皆比對
+        matched = records.filter(r =>
+          (r.name && r.name.toLowerCase().includes(q)) ||
+          (r.dept && r.dept.toLowerCase().includes(q)) ||
+          (r.ext && r.ext.includes(qRaw))
+        );
+      }
+    }
+
+    // 保險機制：若結構化比對完全落空，退回原始逐格比對，避免漏掉表格中未歸類到的內容
+    let fallbackHitCount = 0;
+    if(matched.length === 0){
+      dataRows.forEach(row => {
+        Array.from(row.children).forEach(td => {
+          const val = (td.getAttribute('data-search') || '');
+          if(val && val.includes(q)){
+            td.classList.add('hit');
+            fallbackHitCount++;
+          }
+        });
+      });
+    }
+
+    // 表格內高亮：命中的姓名格、分機格，以及其所屬單位標題格
+    const seenIds = new Set();
+    matched.forEach(r => {
+      if(r.nameId){
+        const td = document.getElementById(r.nameId);
+        if(td && !seenIds.has(r.nameId)){ td.classList.add('hit'); seenIds.add(r.nameId); }
+      }
+      if(r.extId){
+        const td = document.getElementById(r.extId);
+        if(td && !seenIds.has(r.extId)){ td.classList.add('hit'); seenIds.add(r.extId); }
+      }
+      r.deptTds.forEach(td => {
+        if(td && !seenIds.has(td.id)){ td.classList.add('hit'); seenIds.add(td.id); }
+      });
+    });
+
+    const totalHits = matched.length > 0 ? matched.length : fallbackHitCount;
+    matchCount.textContent = totalHits > 0 ? ('找到 ' + totalHits + ' 筆相符') : '查無結果';
+
+    if(matched.length > 0){
+      resultList.style.display = 'flex';
+      resultList.innerHTML = matched.slice(0, 60).map(r => `
+        <div class="result-item" data-name-id="${r.nameId || ''}" data-ext-id="${r.extId || ''}">
+          <div class="r-dept">${escapeHtml(r.dept || '未分類')}</div>
+          <div class="r-row">
+            <span class="r-name">${escapeHtml(r.name || '—')}</span>
+            <span class="r-ext">${escapeHtml(r.ext || '—')}</span>
+          </div>
         </div>
-    </div>
+      `).join('');
+    } else {
+      resultList.style.display = 'none';
+      resultList.innerHTML = '';
+    }
+  }
 
-    <!-- 全局提示訊息 (Toast) -->
-    <div id="toast" class="fixed bottom-5 left-1/2 transform -translate-x-1/2 z-[200] px-6 py-3 rounded-full shadow-lg text-white font-medium text-sm transition-all duration-300 translate-y-20 opacity-0 flex items-center gap-2">
-        <i class="ph ph-info" id="toastIcon"></i>
-        <span id="toastMsg">訊息</span>
-    </div>
+  resultList.addEventListener('click', (e) => {
+    const item = e.target.closest('.result-item');
+    if(!item) return;
+    clearHighlights();
+    const nameTd = item.dataset.nameId && document.getElementById(item.dataset.nameId);
+    const extTd = item.dataset.extId && document.getElementById(item.dataset.extId);
+    [nameTd, extTd].forEach(td => { if(td) td.classList.add('hit'); });
+  });
 
-    <script>
-        /** 
-         * 設定您的 Google Apps Script 網址 
-         * (請將剛剛發布的 GAS 網址貼在下方變數中)
-         */
-        const GAS_URL = "https://script.google.com/macros/s/AKfycbxZiuWL2qivuHspUD0YYpTN2lh2fWvCO_eS4Nx0TCWMW7oCifZu4n8Jggtl-RZsCvrw/exec"; 
-        
-        // 系統預設部門 (即使沒有資料也會顯示這些選項)
-        const DEFAULT_DEPTS = ["企劃室", "半導體海外營業", "資訊室", "管理部", "營業部", "財務部", "品保部", "研發中心", "資材部", "生管課", "生產部", "半導體事業部", "其他", "大量生技"];
+  searchBox.addEventListener('input', doSearch);
+  clearBtn.addEventListener('click', () => {
+    searchBox.value = '';
+    clearHighlights();
+    matchCount.textContent = '';
+    resultList.style.display = 'none';
+    resultList.innerHTML = '';
+    searchBox.focus();
+  });
 
-        // 全域狀態
-        let appState = {
-            data: [],         // 從後端拉取的所有資料
-            filteredData: [], // 搜尋/過濾後的資料
-            isAdmin: false,
-            adminPassword: '', // 登入成功後暫存於記憶體，供同步時使用
-            isLoading: true,
-            activeFilter: 'all', // 'all', 'window', 或 specific_dept
-            searchQuery: ''
-        };
+  /* ---------- 直接編輯儲存格 ---------- */
+  const editableCells = Array.from(table.querySelectorAll('td.editable'));
 
-        // DOM 元素快取
-        const els = {
-            themeToggle: document.getElementById('themeToggle'),
-            html: document.documentElement,
-            searchInput: document.getElementById('searchInput'),
-            micBtn: document.getElementById('micBtn'),
-            filterWindowBtn: document.getElementById('filterWindowBtn'),
-            deptFilters: document.getElementById('deptFilters'),
-            totalStats: document.getElementById('totalStats'),
-            loadingState: document.getElementById('loadingState'),
-            cardsContainer: document.getElementById('cardsContainer'),
-            noResults: document.getElementById('noResults'),
-            adminLoginBtn: document.getElementById('adminLoginBtn'),
-            adminBtnText: document.getElementById('adminBtnText'),
-            adminPanel: document.getElementById('adminPanel'),
-            loginModal: document.getElementById('loginModal'),
-            loginModalContent: document.getElementById('loginModalContent'),
-            cancelLoginBtn: document.getElementById('cancelLoginBtn'),
-            confirmLoginBtn: document.getElementById('confirmLoginBtn'),
-            adminPwdInput: document.getElementById('adminPwdInput'),
-            addPersonBtn: document.getElementById('addPersonBtn'),
-            personModal: document.getElementById('personModal'),
-            personModalContent: document.getElementById('personModalContent'),
-            cancelPersonBtn: document.getElementById('cancelPersonBtn'),
-            savePersonBtn: document.getElementById('savePersonBtn'),
-            personForm: document.getElementById('personForm'),
-            exportBtn: document.getElementById('exportBtn'),
-            importFile: document.getElementById('importFile'),
-            toast: document.getElementById('toast'),
-            toastMsg: document.getElementById('toastMsg'),
-            toastIcon: document.getElementById('toastIcon')
-        };
+  function markNumeric(td){
+    const v = (td.textContent || '').trim();
+    if(/^\d{2,4}$/.test(v)) td.setAttribute('data-numeric','1');
+    else td.removeAttribute('data-numeric');
+  }
+  editableCells.forEach(markNumeric);
 
-        // 初始化
-        function init() {
-            initTheme();
-            bindEvents();
-            generateSkeleton();
-            fetchData();
+  /* ---------- 放大鏡配對：同一筆資料的姓名／分機欄，滑入其一時兩欄一起放大且往外避開 ---------- */
+  function getCol(td){
+    const m = /^r(\d+)c(\d+)$/.exec(td.id);
+    return m ? parseInt(m[2], 10) : null;
+  }
+  const TOTAL_COLS = 16;
+  function zoomClassFor(col){
+    if(col === null) return null;
+    if(col % 2 === 1){
+      // 姓名欄：若為表格最左側第一欄，往外放大會被裁切，改用內縮版本
+      if(col === 1) return 'zoom-name-edge';
+      // 若配對的分機欄是最右側邊界欄（往內縮），姓名欄需加大往左位移，避免被邊界分機欄擋住
+      if(col === TOTAL_COLS - 1) return 'zoom-name-pair-edge';
+      return 'zoom-name';
+    }
+    // 分機欄：若為表格最右側最後一欄，往外放大會被裁切，改用內縮版本
+    if(col === TOTAL_COLS) return 'zoom-ext-edge';
+    // 若配對的姓名欄是最左側邊界欄（往內縮），分機欄需加大往右位移，避免被邊界姓名欄擋住
+    if(col === 2) return 'zoom-ext-pair-edge';
+    return 'zoom-ext';
+  }
+  function getPairPartner(td){
+    const m = /^r(\d+)c(\d+)$/.exec(td.id);
+    if(!m) return null;
+    const row = m[1];
+    const col = parseInt(m[2], 10);
+    const partnerCol = (col % 2 === 1) ? col + 1 : col - 1;
+    if(partnerCol < 1 || partnerCol > 16) return null;
+    const partner = document.getElementById('r' + row + 'c' + partnerCol);
+    return (partner && partner !== td) ? partner : null;
+  }
+  function applyZoom(td){
+    const cls = zoomClassFor(getCol(td));
+    if(cls) td.classList.add(cls);
+  }
+  function clearZoom(td){
+    td.classList.remove('zoom-name', 'zoom-ext', 'zoom-name-edge', 'zoom-ext-edge', 'zoom-ext-pair-edge', 'zoom-name-pair-edge');
+  }
+  dataRows.forEach(row => {
+    Array.from(row.children).forEach(td => {
+      td.addEventListener('mouseenter', () => {
+        applyZoom(td);
+        const partner = getPairPartner(td);
+        if(partner) applyZoom(partner);
+      });
+      td.addEventListener('mouseleave', () => {
+        clearZoom(td);
+        const partner = getPairPartner(td);
+        if(partner) clearZoom(partner);
+      });
+    });
+  });
+
+  function loadEdits(){
+    let saved = {};
+    try{ saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }catch(e){ saved = {}; }
+    editableCells.forEach(td => {
+      const id = td.id;
+      if(saved.hasOwnProperty(id)){
+        td.textContent = saved[id];
+        td.setAttribute('data-search', saved[id].toLowerCase());
+        markNumeric(td);
+      }
+    });
+    applyEditHighlights();
+  }
+
+  function saveEdit(td){
+    let saved = {};
+    try{ saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }catch(e){ saved = {}; }
+    saved[td.id] = td.textContent;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    saveStatus.textContent = '已自動儲存 ✓';
+    clearTimeout(saveStatus._t);
+    saveStatus._t = setTimeout(() => { saveStatus.textContent = ''; }, 1800);
+  }
+
+  editableCells.forEach(td => {
+    td.addEventListener('input', () => {
+      if(!isAdmin) return;
+      td.setAttribute('data-search', td.textContent.trim().toLowerCase());
+      sessionEditedIds.add(td.id);
+      td.classList.add('edited');
+      markNumeric(td);
+      saveEdit(td);
+      countExtensions();
+      fitToStage();
+    });
+    td.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter'){
+        e.preventDefault();
+        td.blur();
+      }
+    });
+  });
+
+  resetBtn.addEventListener('click', () => {
+    if(!isAdmin) return;
+    if(confirm('確定要清除所有編輯過的內容，還原成原始分機表資料嗎？')){
+      localStorage.removeItem(STORAGE_KEY);
+      location.reload();
+    }
+  });
+
+  /* ---------- 管理員權限 ---------- */
+  let isAdmin = false;
+  // 密碼已改放到 GAS 後端（Script Properties）驗證，前端不再保留明碼，較安全
+  const adminOnlyActions = document.getElementById('adminOnlyActions');
+  const adminLoginView = document.getElementById('adminLoginView');
+  const adminLoggedView = document.getElementById('adminLoggedView');
+  const adminPassInput = document.getElementById('adminPassInput');
+  const adminLoginBtn = document.getElementById('adminLoginBtn');
+  const adminLoginMsg = document.getElementById('adminLoginMsg');
+  const adminLogoutBtn = document.getElementById('adminLogoutBtn');
+  const editHint = document.getElementById('editHint');
+
+  /* 只標記「本次登入期間」實際被編輯過的儲存格 id，
+     不再依據 localStorage 裡歷史累積的所有修改紀錄來上色，
+     這樣管理員一登入就不會整張表突然變色。 */
+  let sessionEditedIds = new Set();
+
+  function applyEditHighlights(){
+    editableCells.forEach(td => {
+      if(isAdmin && sessionEditedIds.has(td.id)){
+        td.classList.add('edited');
+      } else {
+        td.classList.remove('edited');
+      }
+    });
+  }
+
+  function setAdminMode(on){
+    isAdmin = on;
+    document.body.classList.toggle('is-admin', on);
+    if(adminOnlyActions) adminOnlyActions.style.display = on ? '' : 'none';
+    if(adminLoginView) adminLoginView.style.display = on ? 'none' : '';
+    if(adminLoggedView) adminLoggedView.style.display = on ? '' : 'none';
+    if(editHint) editHint.style.display = on ? '' : 'none';
+    editableCells.forEach(td => td.setAttribute('contenteditable', on ? 'true' : 'false'));
+    if(!on){
+      /* 登出時：清除本次編輯的標記，讓顏色恢復原本樣子 */
+      sessionEditedIds.clear();
+    }
+    applyEditHighlights();
+    fitToStage();
+  }
+
+  /* 離開網頁（重新整理／關閉分頁）前，同樣清除本次編輯標記，
+     避免顏色狀態不必要地殘留（實際上重新載入頁面本來就不會保留樣式，
+     這裡是為了讓邏輯保持一致、行為可預期）。 */
+  window.addEventListener('beforeunload', () => {
+    sessionEditedIds.clear();
+  });
+
+  adminLoginBtn.addEventListener('click', async () => {
+    const inputPassword = adminPassInput.value;
+    adminLoginBtn.disabled = true;
+    const oldLabel = adminLoginBtn.innerHTML;
+    adminLoginBtn.innerHTML = '⏳　驗證中...';
+    const ok = await gasVerifyAdminPassword(inputPassword);
+    adminLoginBtn.disabled = false;
+    adminLoginBtn.innerHTML = oldLabel;
+    if(ok){
+      adminPassInput.value = '';
+      adminLoginMsg.textContent = '';
+      setAdminMode(true);
+    } else {
+      adminLoginMsg.textContent = '密碼錯誤，或尚未設定 GAS_URL，請確認後再試一次。';
+    }
+  });
+  adminPassInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      adminLoginBtn.click();
+    }
+  });
+  adminLogoutBtn.addEventListener('click', () => { setAdminMode(false); });
+
+  /* ---------- 列印／匯出 PDF：兩者共用同一套「渲染成 PDF」邏輯 ----------
+     直接呼叫瀏覽器原生 window.print() 搭配 CSS transform 縮放，在不同瀏覽器的
+     列印分頁演算法下可能因些微誤差被判定為內容溢出，多印出一張空白頁。
+     改成「列印」與「匯出 PDF」都先產生同一份真正的單頁 PDF，
+     列印時再開啟該 PDF 並觸發列印，兩種輸出就會完全一致，且必定只有 1 頁。 */
+  const PRINT_PAGE_W = 1062, PRINT_PAGE_H = 733; // A4 landscape, 8mm margin, 96dpi 換算後可印刷區域(px)
+
+  function enterPrintMode(){
+    document.body.classList.add('print-mode');
+    // 強制觸發同步重排，確保量測到的是 print-mode 樣式生效後的尺寸
+    void document.body.offsetHeight;
+  }
+  function exitPrintMode(){
+    document.body.classList.remove('print-mode');
+    scaleWrap.style.transform = '';
+    scaleWrap.style.transformOrigin = '';
+    fitToStage();
+  }
+
+  async function buildTablePdf(){
+    enterPrintMode();
+    // 等待字型／版面穩定後再截圖，避免尺寸量測不準
+    await new Promise(r => setTimeout(r, 80));
+    try{
+      const canvas = await html2canvas(scaleWrap, {
+        scale: 3,
+        backgroundColor: '#ffffff',
+        useCORS: true
+      });
+
+      const { jsPDF } = window.jspdf;
+      const MAX_BYTES = 1024 * 1024; // 檔案大小上限：1MB
+
+      function renderPdfAt(quality){
+        const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        const margin = 8; // mm，與 @page 邊界一致
+        const usableW = pageW - margin * 2;
+        const usableH = pageH - margin * 2;
+
+        // 與 Excel「縮放至符合 1 頁」相同做法：直接滿版寬高，不維持長寬比，
+        // 避免因分機表版面比例與 A4 橫向比例不同而造成上下留白過多。
+        // 改用 JPEG（可調品質）取代 PNG，搭配 PDF 內建壓縮，在維持清晰度的
+        // 前提下大幅縮小檔案；表格內容以文字／線條為主，高品質 JPEG 幾乎無感壓縮。
+        const imgData = canvas.toDataURL('image/jpeg', quality);
+        pdf.addImage(imgData, 'JPEG', margin, margin, usableW, usableH);
+        return pdf;
+      }
+
+      // 由高畫質往下試，找到「畫質最佳且檔案 ≤1MB」的組合
+      let quality = 0.95;
+      let pdf = renderPdfAt(quality);
+      let bytes = pdf.output('arraybuffer').byteLength;
+      while(bytes > MAX_BYTES && quality > 0.35){
+        quality -= 0.07;
+        pdf = renderPdfAt(quality);
+        bytes = pdf.output('arraybuffer').byteLength;
+      }
+      return pdf;
+    } finally {
+      exitPrintMode();
+    }
+  }
+
+  function preparePrintScale(){
+    scaleWrap.style.transform = 'none';
+    scaleWrap.style.transformOrigin = 'top left';
+    const rect = scaleWrap.getBoundingClientRect();
+    if(rect.width === 0 || rect.height === 0) return;
+    const scaleX = PRINT_PAGE_W / rect.width;
+    const scaleY = PRINT_PAGE_H / rect.height;
+    scaleWrap.style.transform = 'scale(' + scaleX + ', ' + scaleY + ')';
+  }
+  window.addEventListener('beforeprint', () => { enterPrintMode(); preparePrintScale(); });
+  window.addEventListener('afterprint', exitPrintMode);
+
+  async function handlePrint(){
+    if(typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined'){
+      // 元件載入失敗時，退回原生列印（可能因瀏覽器分頁誤差多印 1 張空白頁）
+      window.print();
+      return;
+    }
+    // 在使用者點擊當下的同步事件內先開啟空白分頁，避免非同步產生 PDF 後
+    // 被瀏覽器彈出視窗攔截器擋下。
+    const printWin = window.open('', '_blank');
+    const oldLabel = printBtn.innerHTML;
+    printBtn.disabled = true;
+    printBtn.innerHTML = '⏳　準備列印...';
+    try{
+      const pdf = await buildTablePdf();
+      pdf.autoPrint();
+      const blobUrl = pdf.output('bloburl');
+      if(printWin){
+        printWin.location.href = blobUrl;
+      } else {
+        // 視窗被攔截時，退回原本分頁下載，使用者仍可自行開啟列印
+        window.open(blobUrl, '_blank');
+      }
+    } catch(err){
+      console.error(err);
+      if(printWin) printWin.close();
+      alert('列印準備失敗，請稍後再試一次，或改用「匯出 PDF」後自行列印。');
+    } finally {
+      printBtn.disabled = false;
+      printBtn.innerHTML = oldLabel;
+    }
+  }
+  printBtn.addEventListener('click', handlePrint);
+
+  /* ---------- 匯出 PDF：直接產生可下載的 .pdf 檔案（非開啟列印對話框） ---------- */
+  async function exportPdf(){
+    if(typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined'){
+      alert('PDF 匯出元件載入失敗，請確認網路連線後重新整理頁面再試一次。');
+      return;
+    }
+    const oldLabel = pdfBtn.innerHTML;
+    pdfBtn.disabled = true;
+    pdfBtn.innerHTML = '⏳　匯出中...';
+    try{
+      const pdf = await buildTablePdf();
+      pdf.save('大量科技-分機表_' + new Date().toISOString().slice(0, 10) + '.pdf');
+    } catch(err){
+      console.error(err);
+      alert('PDF 匯出失敗，請稍後再試一次。');
+    } finally {
+      pdfBtn.disabled = false;
+      pdfBtn.innerHTML = oldLabel;
+    }
+  }
+  pdfBtn.addEventListener('click', exportPdf);
+
+  /* ---------- 匯出 Excel（版面／欄寬／列高／合併儲存格與範例檔一致） ---------- */
+  function formatDateYMD(d){
+    const pad = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  async function exportXlsx(){
+    if(typeof ExcelJS === 'undefined'){
+      alert('Excel 匯出元件載入失敗，請確認網路連線後重新整理頁面再試一次。');
+      return;
+    }
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('分機表', {
+      pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 1 }
+    });
+
+    const colWidths = [10.75, 5.5, 10.75, 6, 10.75, 6, 12.25, 6, 10.75, 6, 10.75, 6, 10.75, 5.75, 10.75, 5.875];
+    colWidths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+
+    const GRAY = 'FFD9D9D9';
+    const thin = { style: 'thin', color: { argb: 'FF999999' } };
+    const medium = { style: 'medium', color: { argb: 'FF444444' } };
+
+    const writtenAnchors = new Set();
+    for(let r = 0; r < allRows.length; r++){
+      const excelRow = r + 1;
+      for(let c = 1; c <= 16; c++){
+        const td = cellGrid[r] ? cellGrid[r][c] : null;
+        if(!td || writtenAnchors.has(td.id)) continue;
+        writtenAnchors.add(td.id);
+
+        const colSpan = parseInt(td.getAttribute('colspan') || '1', 10);
+        const rowSpan = parseInt(td.getAttribute('rowspan') || '1', 10);
+        const cell = ws.getCell(excelRow, c);
+        const raw = td.textContent.trim();
+
+        const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+        if(dateMatch){
+          cell.value = new Date(+dateMatch[1], +dateMatch[2] - 1, +dateMatch[3]);
+          cell.numFmt = 'yyyy-mm-dd';
+        } else if(/^\d+$/.test(raw) && raw.length <= 6){
+          cell.value = parseInt(raw, 10);
+        } else if(raw){
+          cell.value = raw;
         }
 
-        // 綁定事件
-        function bindEvents() {
-            // 主題切換
-            els.themeToggle.addEventListener('click', () => {
-                els.html.classList.toggle('dark');
-                localStorage.setItem('theme', els.html.classList.contains('dark') ? 'dark' : 'light');
-            });
+        const isTitle = excelRow === 1;
+        const isHeaderRow = excelRow === 2;
+        const isDept = td.classList.contains('g');
+        const isNote = td.classList.contains('b') && !isTitle && !isHeaderRow;
 
-            // 搜尋輸入 (即時模糊比對)
-            els.searchInput.addEventListener('input', (e) => {
-                appState.searchQuery = e.target.value.trim().toLowerCase();
-                applyFilters();
-            });
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: raw.length > 6 && colSpan >= 2 };
 
-            // 只看聯絡窗口按鈕
-            els.filterWindowBtn.addEventListener('click', () => {
-                if (appState.activeFilter === 'window') {
-                    appState.activeFilter = 'all';
-                    els.filterWindowBtn.classList.remove('ring-2', 'ring-amber-500', 'ring-offset-2');
-                } else {
-                    appState.activeFilter = 'window';
-                    els.filterWindowBtn.classList.add('ring-2', 'ring-amber-500', 'ring-offset-2');
-                }
-                initDepts(); // 重新渲染部門按鈕的選取樣式與人數徽章
-                applyFilters();
-            });
-
-            // 管理員登入相關
-            els.adminLoginBtn.addEventListener('click', () => {
-                if (appState.isAdmin) {
-                    // 登出
-                    appState.isAdmin = false;
-                    appState.adminPassword = ''; // 清除記憶體中的密碼
-                    els.adminBtnText.innerText = "管理員登入";
-                    els.adminPanel.classList.add('hidden');
-                    els.adminLoginBtn.classList.remove('bg-primary-500/20', 'text-primary-600', 'dark:text-primary-400');
-                    applyFilters(); // 重新渲染卡片，移除編輯/刪除按鈕，確保真正登出
-                    showToast("已登出管理員模式", "success");
-                } else {
-                    // 開啟登入視窗
-                    els.loginModal.classList.remove('opacity-0', 'pointer-events-none');
-                    els.loginModalContent.classList.remove('scale-95');
-                    els.adminPwdInput.value = '';
-                    els.adminPwdInput.focus();
-                }
-            });
-
-            els.cancelLoginBtn.addEventListener('click', closeLoginModal);
-            
-            els.confirmLoginBtn.addEventListener('click', verifyAdmin);
-            els.adminPwdInput.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') verifyAdmin();
-            });
-
-            // 匯出功能
-            els.exportBtn.addEventListener('click', exportToExcel);
-
-            // 匯入功能
-            els.importFile.addEventListener('change', importFromExcel);
-
-            // 新增人員按鈕
-            els.addPersonBtn.addEventListener('click', () => openPersonModal());
-            els.cancelPersonBtn.addEventListener('click', closePersonModal);
-            els.savePersonBtn.addEventListener('click', savePerson);
-
-            // 語音搜尋功能初始化
-            initSpeechRecognition();
-            
-            // 頁面關閉時觸發上傳 (此為體驗增強，主要依賴操作時立即同步)
-            window.addEventListener('beforeunload', () => {
-                if (appState.isAdmin && appState.data.length > 0 && GAS_URL !== "") {
-                    // 嘗試發送 beacon 作為最後手段
-                    // navigator.sendBeacon 不支援客製化 header，如果 GAS 需特殊格式可能失效
-                    // 故主要依賴使用者點擊「匯入」或後續新增編輯時立刻同步
-                }
-            });
+        if(isTitle){
+          cell.font = { name: '標楷體', size: 10, bold: true };
+          cell.border = { bottom: medium };
+        } else if(isHeaderRow){
+          cell.font = { name: '新細明體', size: 10, bold: true };
+          cell.border = { top: medium, bottom: medium, left: medium, right: medium };
+        } else if(isDept){
+          cell.font = { name: '新細明體', size: 10 };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GRAY } };
+          cell.border = { top: medium, bottom: medium, left: medium, right: medium };
+        } else if(isNote){
+          cell.font = { name: '微軟正黑體', size: 8, bold: true };
+          cell.border = { right: medium, bottom: thin };
+        } else {
+          cell.font = { name: '新細明體', size: (excelRow === 35 && c >= 15) ? 12 : 10 };
+          cell.border = {
+            top: thin, bottom: thin,
+            left: (c % 2 === 1) ? medium : thin,
+            right: (c % 2 === 0) ? medium : thin
+          };
         }
 
-        /* 
-         * STREAMING_CHUNK:API 互動與資料處理 
-         */
+        if(colSpan > 1 || rowSpan > 1){
+          ws.mergeCells(excelRow, c, excelRow + rowSpan - 1, c + colSpan - 1);
+        }
+      }
+    }
 
-        // 語音辨識初始化
-        function initSpeechRecognition() {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (SpeechRecognition) {
-                const recognition = new SpeechRecognition();
-                recognition.lang = 'zh-TW';
-                recognition.continuous = false;
-                recognition.interimResults = false;
+    ws.getRow(1).height = 37.15;
+    for(let r = 2; r <= allRows.length; r++){ ws.getRow(r).height = 16.7; }
 
-                els.micBtn.addEventListener('click', () => {
-                    recognition.start();
-                    els.micBtn.classList.remove('text-gray-400');
-                    els.micBtn.classList.add('text-red-500', 'animate-pulse');
-                    showToast('請說出您要查詢的關鍵字...', 'info');
-                });
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '大量科技-分機表_' + formatDateYMD(new Date()) + '.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+  exportXlsxBtn.addEventListener('click', () => { if(isAdmin) exportXlsx(); });
 
-                recognition.onresult = (event) => {
-                    const transcript = event.results[0][0].transcript;
-                    // 去除句號等標點以便更準確搜尋
-                    const cleanText = transcript.replace(/[。，！？]/g, '');
-                    els.searchInput.value = cleanText;
-                    appState.searchQuery = cleanText.toLowerCase();
-                    applyFilters();
-                    showToast(`語音辨識結果: ${cleanText}`, 'success');
-                };
+  /* ---------- 匯入 Excel（全覆蓋現有內容） ---------- */
+  function excelSerialToDate(serial){
+    return new Date(Math.round((serial - 25569) * 86400 * 1000));
+  }
 
-                recognition.onspeechend = () => recognition.stop();
+  importXlsxBtn.addEventListener('click', () => { if(isAdmin) importXlsxInput.click(); });
 
-                recognition.onend = () => {
-                    els.micBtn.classList.add('text-gray-400');
-                    els.micBtn.classList.remove('text-red-500', 'animate-pulse');
-                };
+  /* ---------- 新增電子郵件（群組）：僅管理員可使用，並自動附上最新分機表 PDF ----------
+     說明：mailto: 協定是瀏覽器／作業系統的安全限制，網頁程式無法透過它把檔案
+     直接塞進郵件附件欄位（沒有任何合法的網頁 API 能做到這件事）。
+     因此這裡採取「自動產生＋自動下載 PDF → 立即開啟 Outlook 新郵件」的做法，
+     檔名與內文都會提示使用者把剛下載好的檔案手動拖曳/附加進郵件即可，
+     不需要再另外去分機表頁面匯出一次。 */
+  async function openOutlookWithAttachment(){
+    if(typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined'){
+      alert('PDF 元件載入失敗，請確認網路連線後重新整理頁面再試一次。');
+      return;
+    }
+    const oldLabel = composeMailBtn.innerHTML;
+    composeMailBtn.disabled = true;
+    composeMailBtn.innerHTML = '⏳　準備附件中...';
+    try{
+      // 1) 產生與「匯出 PDF」按鈕相同、已壓縮至 1MB 內的分機表 PDF，並自動下載
+      const pdf = await buildTablePdf();
+      const fileName = '大量科技-分機表_' + new Date().toISOString().slice(0, 10) + '.pdf';
+      pdf.save(fileName);
 
-                recognition.onerror = (event) => {
-                    console.error("語音辨識錯誤:", event.error);
-                    showToast('語音辨識未偵測到聲音或無法使用', 'error');
-                    els.micBtn.classList.add('text-gray-400');
-                    els.micBtn.classList.remove('text-red-500', 'animate-pulse');
-                };
+      // 2) 組合郵件內容（收件群組、主旨、內文）
+      const recipientGroup = "窗口";
+      const subject = "公司電話分機表更新通知";
+      const body = `各位同仁好：
+
+最新整理的公司電話分機表已更新完成！檔案請參考附件（${fileName}）。
+
+請大家協助更新手邊的資料，舊版可予以廢棄。
+
+若發現資訊有誤或需調整，請私訊告知，謝謝大家的配合！🙏，`;
+      const mailtoUrl = `mailto:${encodeURIComponent(recipientGroup)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+      // 3) 稍等下載完成後再喚醒 Outlook，避免瀏覽器來不及觸發下載
+      setTimeout(() => {
+        window.location.href = mailtoUrl;
+        alert('分機表 PDF「' + fileName + '」已自動下載完成，Outlook 新郵件視窗即將開啟。\n\n因瀏覽器安全限制，網頁無法直接把檔案放進郵件附件欄位，請在 Outlook 視窗開啟後，把剛下載的 PDF 檔拖曳（或用「插入附件」）加進郵件即可送出。');
+      }, 500);
+    } catch(err){
+      console.error(err);
+      alert('準備附件失敗，請稍後再試一次。');
+    } finally {
+      composeMailBtn.disabled = false;
+      composeMailBtn.innerHTML = oldLabel;
+    }
+  }
+  composeMailBtn.addEventListener('click', () => { if(isAdmin) openOutlookWithAttachment(); });
+
+  importXlsxInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if(!file || !isAdmin) return;
+    if(typeof ExcelJS === 'undefined'){
+      alert('Excel 匯入元件載入失敗，請確認網路連線後重新整理頁面再試一次。');
+      importXlsxInput.value = '';
+      return;
+    }
+    if(!confirm('匯入將會完整覆蓋目前分機表的所有內容，確定要匯入「' + file.name + '」嗎？')){
+      importXlsxInput.value = '';
+      return;
+    }
+    try{
+      const buf = await file.arrayBuffer();
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(buf);
+      const ws = wb.worksheets[0];
+      if(!ws) throw new Error('找不到工作表');
+
+      let saved = {};
+      try{ saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }catch(err){ saved = {}; }
+
+      let updated = 0;
+      allRows.forEach((tr, rIdx) => {
+        const excelRow = rIdx + 1;
+        Array.from(tr.children).forEach(td => {
+          const m = /^r(\d+)c(\d+)$/.exec(td.id);
+          if(!m) return;
+          const col = parseInt(m[2], 10);
+          const cell = ws.getCell(excelRow, col);
+          let v = cell.value;
+          if(v === null || v === undefined){
+            v = '';
+          } else if(typeof v === 'object'){
+            if(v instanceof Date){
+              v = formatDateYMD(v);
+            } else if(v.result !== undefined){
+              let rv = v.result;
+              if(rv instanceof Date) rv = formatDateYMD(rv);
+              else if(typeof rv === 'number' && /[ymd]/i.test(cell.numFmt || '')) rv = formatDateYMD(excelSerialToDate(rv));
+              v = rv === null || rv === undefined ? '' : rv;
+            } else if(v.text !== undefined){
+              v = v.text;
+            } else if(v.richText){
+              v = v.richText.map(p => p.text).join('');
             } else {
-                els.micBtn.classList.add('hidden'); // 不支援時自動隱藏麥克風
+              v = '';
             }
-        }
+          }
+          v = String(v);
+          td.textContent = v;
+          td.setAttribute('data-search', v.trim().toLowerCase());
+          markNumeric(td);
+          saved[td.id] = v;
+          updated++;
+        });
+      });
 
-        // 確保資料有唯一ID(CRUD必備)
-        function ensureDataIds(dataList) {
-            dataList.forEach(item => {
-                if (!item.id) item.id = 'id_' + Math.random().toString(36).substr(2, 9);
-            });
-            return dataList;
-        }
-        
-        // 載入資料 (從 GAS 或使用假資料測試)
-        async function fetchData() {
-            setLoading(true);
-            try {
-                if (!GAS_URL) {
-                    console.warn("未設定 GAS_URL，載入示範資料。");
-                    setTimeout(() => {
-                        appState.data = ensureDataIds(getMockData());
-                        initDepts();
-                        applyFilters();
-                        setLoading(false);
-                    }, 1000);
-                    return;
-                }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
 
-                const response = await fetch(`${GAS_URL}?action=read`);
-                const result = await response.json();
-                
-                if (result.success) {
-                    appState.data = ensureDataIds(result.data);
-                } else {
-                    showToast("資料載入失敗: " + result.error, "error");
-                    appState.data = [];
-                }
-            } catch (error) {
-                console.error("Fetch error:", error);
-                showToast("網路錯誤或 CORS 問題，載入示範資料", "error");
-                appState.data = ensureDataIds(getMockData()); // 發生錯誤時載入假資料以防頁面空白
-            } finally {
-                initDepts();
-                applyFilters();
-                setLoading(false);
-            }
-        }
+      clearHighlights();
+      searchBox.value = '';
+      matchCount.textContent = '';
+      resultList.style.display = 'none';
+      resultList.innerHTML = '';
+      countExtensions();
+      fitToStage();
 
-        // 驗證管理員密碼 (一律透過後端 API 驗證，前端不存放任何密碼)
-        async function verifyAdmin() {
-            const pwd = els.adminPwdInput.value;
-            if (!pwd) return;
+      saveStatus.textContent = '已匯入並覆蓋 ✓（' + updated + ' 格）';
+      clearTimeout(saveStatus._t);
+      saveStatus._t = setTimeout(() => { saveStatus.textContent = ''; }, 2600);
+    } catch(err){
+      console.error(err);
+      alert('匯入失敗：檔案格式可能不符，請確認是使用匯出的 .xlsx 範本格式。');
+    } finally {
+      importXlsxInput.value = '';
+    }
+  });
 
-            if (!GAS_URL) {
-                showToast("尚未設定後端網址(GAS_URL)，無法登入", "error");
-                return;
-            }
+  setAdminMode(false);
+  loadEdits();
+  countExtensions();
 
-            els.confirmLoginBtn.innerHTML = '<i class="ph ph-spinner animate-spin"></i> 驗證中...';
-            els.confirmLoginBtn.disabled = true;
-
-            try {
-                const response = await fetch(`${GAS_URL}?action=verifyAdmin&password=${encodeURIComponent(pwd)}`);
-                const result = await response.json();
-                const isValid = result.success;
-
-                if (isValid) {
-                    appState.isAdmin = true;
-                    appState.adminPassword = pwd; // 記住這次登入用的密碼，同步時要用
-                    els.adminBtnText.innerText = "管理員 (已登入)";
-                    els.adminLoginBtn.classList.add('bg-primary-500/20', 'text-primary-600', 'dark:text-primary-400');
-                    els.adminPanel.classList.remove('hidden');
-                    closeLoginModal();
-                    applyFilters(); // 重新渲染卡片，顯示管理員操作按鈕
-                    showToast("管理員登入成功", "success");
-                } else {
-                    showToast("密碼錯誤", "error");
-                }
-            } catch (error) {
-                showToast("驗證連線失敗", "error");
-            } finally {
-                els.confirmLoginBtn.innerHTML = '登入';
-                els.confirmLoginBtn.disabled = false;
-            }
-        }
-
-        // 同步所有資料至後端
-        async function syncDataToBackend() {
-            if (!GAS_URL) {
-                showToast("未設定 GAS_URL，無法同步", "error");
-                return;
-            }
-            if (!appState.isAdmin || !appState.adminPassword) {
-                showToast("尚未登入管理員，無法同步", "error");
-                return;
-            }
-            
-            showToast("資料同步中，請稍候...", "info");
-            try {
-                const response = await fetch(GAS_URL, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        action: 'syncAll',
-                        password: appState.adminPassword, // 使用登入時實際輸入的密碼
-                        data: appState.data
-                    })
-                });
-                const result = await response.json();
-                if (result.success) {
-                    showToast("成功同步至 Google Sheets", "success");
-                } else {
-                    showToast("同步失敗: " + result.error, "error");
-                }
-            } catch (error) {
-                showToast("同步發生網路錯誤", "error");
-            }
-        }
-
-        /* 
-         * STREAMING_CHUNK:資料過濾與畫面渲染 
-         */
-
-        // 應用搜尋與過濾條件
-        function applyFilters() {
-            const q = appState.searchQuery;
-            const filter = appState.activeFilter;
-
-            appState.filteredData = appState.data.filter(item => {
-                // 1. 文字搜尋比對 (姓名, 分機, 部門)
-                const matchQuery = q === '' || 
-                    (item['姓名'] && String(item['姓名']).toLowerCase().includes(q)) ||
-                    (item['分機'] && String(item['分機']).includes(q)) ||
-                    (item['部門'] && String(item['部門']).toLowerCase().includes(q));
-
-                // 2. 條件過濾
-                let matchFilter = true;
-                if (filter === 'window') {
-                    matchFilter = (item['聯絡窗口'] === '是' || item['聯絡窗口'] === true);
-                } else if (filter !== 'all') {
-                    matchFilter = (item['部門'] === filter);
-                }
-
-                return matchQuery && matchFilter;
-            });
-
-            renderCards();
-        }
-
-        // 渲染卡片
-        function renderCards() {
-            els.cardsContainer.innerHTML = '';
-            
-            if (appState.filteredData.length === 0) {
-                els.cardsContainer.classList.add('hidden');
-                els.noResults.classList.remove('hidden');
-                return;
-            }
-
-            els.noResults.classList.add('hidden');
-            els.cardsContainer.classList.remove('hidden');
-
-            const fragment = document.createDocumentFragment();
-
-            appState.filteredData.forEach(person => {
-                const isWindow = person['聯絡窗口'] === '是' || person['聯絡窗口'] === true;
-                const dept = person['部門'] || '未知部門';
-                const name = person['姓名'] || '未命名';
-                const ext = person['分機'] || '---';
-                
-                // 決定卡片樣式 (改為緊湊的一排設計)
-                const cardClass = isWindow 
-                    ? 'glass-panel px-4 py-3 rounded-xl hover-lift relative overflow-hidden border-amber-300/50 dark:border-amber-700/50 shadow-[0_0_10px_rgba(251,191,36,0.1)] flex items-center justify-between gap-3' 
-                    : 'glass-panel px-4 py-3 rounded-xl hover-lift relative overflow-hidden flex items-center justify-between gap-3';
-
-                const card = document.createElement('div');
-                card.className = cardClass;
-                
-                // 管理員按鈕 (編輯/刪除)
-                const adminHtml = appState.isAdmin ? `
-                    <div class="flex items-center gap-1 border-l border-gray-200 dark:border-gray-700 pl-3 ml-1 shrink-0">
-                        <button onclick="openPersonModal('${person.id}')" class="p-1.5 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors" title="編輯"><i class="ph ph-pencil-simple text-lg"></i></button>
-                        <button onclick="deletePerson('${person.id}')" class="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors" title="刪除"><i class="ph ph-trash text-lg"></i></button>
-                    </div>
-                ` : '';
-
-                let html = `
-                    <!-- 左側：部門與姓名 -->
-                    <div class="flex items-center gap-3 min-w-0 flex-1">
-                        <span class="inline-flex items-center justify-center text-center w-16 sm:w-20 shrink-0 px-1.5 py-1 rounded-md text-[11px] leading-tight font-semibold tracking-wide uppercase whitespace-normal break-words line-clamp-2
-                            ${isWindow ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400' : 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300'}">
-                            ${dept}
-                        </span>
-                        <div class="flex items-center gap-1 truncate min-w-0">
-                            <h3 class="text-base sm:text-lg font-bold truncate">${name}</h3>
-                            ${isWindow ? '<i class="ph-fill ph-star text-amber-500 text-[16px] shrink-0" title="聯絡窗口"></i>' : ''}
-                        </div>
-                    </div>
-
-                    <!-- 右側：分機與操作區 -->
-                    <div class="flex items-center shrink-0">
-                        <div class="group cursor-pointer flex items-center gap-2" onclick="copyToClipboard('${ext}')" title="點擊複製">
-                            <i class="ph ph-phone-call text-gray-400 group-hover:text-primary-500 transition-colors hidden sm:block"></i>
-                            <span class="text-lg sm:text-xl font-bold text-gray-800 dark:text-gray-100 font-mono tracking-tight group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">${ext}</span>
-                        </div>
-                        ${adminHtml}
-                    </div>
-                `;
-
-                card.innerHTML = html;
-                fragment.appendChild(card);
-            });
-
-            els.cardsContainer.appendChild(fragment);
-        }
-
-        /* CRUD 操作邏輯 */
-        
-        // 打開編輯/新增表單
-        window.openPersonModal = function(id = null) {
-            if (!appState.isAdmin) {
-                showToast("請先登入管理員", "error");
-                return;
-            }
-            const isEdit = id !== null;
-            document.getElementById('personModalTitle').innerHTML = isEdit ? 
-                '<i class="ph ph-pencil-simple text-blue-500"></i> 編輯人員' : 
-                '<i class="ph ph-user-plus text-primary-500"></i> 新增人員';
-            
-            if (isEdit) {
-                const person = appState.data.find(p => p.id === id);
-                if (!person) return;
-                document.getElementById('editPersonId').value = person.id;
-                document.getElementById('editDept').value = person['部門'] || '';
-                document.getElementById('editName').value = person['姓名'] || '';
-                document.getElementById('editExt').value = person['分機'] || '';
-                document.getElementById('editIsWindow').checked = (person['聯絡窗口'] === '是' || person['聯絡窗口'] === true);
-            } else {
-                els.personForm.reset();
-                document.getElementById('editPersonId').value = '';
-                // 若當前有過濾部門，則預設填入該部門
-                document.getElementById('editDept').value = appState.activeFilter !== 'all' && appState.activeFilter !== 'window' ? appState.activeFilter : '';
-            }
-
-            els.personModal.classList.remove('opacity-0', 'pointer-events-none');
-            els.personModalContent.classList.remove('scale-95');
-        };
-
-        // 關閉表單
-        window.closePersonModal = function() {
-            els.personModal.classList.add('opacity-0', 'pointer-events-none');
-            els.personModalContent.classList.add('scale-95');
-        };
-
-        // 儲存人員
-        window.savePerson = function() {
-            if (!appState.isAdmin) {
-                showToast("請先登入管理員", "error");
-                return;
-            }
-            const id = document.getElementById('editPersonId').value;
-            const dept = document.getElementById('editDept').value.trim();
-            const name = document.getElementById('editName').value.trim();
-            const ext = document.getElementById('editExt').value.trim();
-            const isWindow = document.getElementById('editIsWindow').checked;
-
-            if (!dept || !name || !ext) {
-                showToast("請填寫必填欄位 (部門、姓名、分機)", "error");
-                return;
-            }
-
-            const personData = {
-                'id': id || 'id_' + Math.random().toString(36).substr(2, 9),
-                '部門': dept,
-                '姓名': name,
-                '分機': ext,
-                '聯絡窗口': isWindow ? '是' : '否',
-                '職稱': '', // 依需求移除職稱，維持資料結構相容
-            };
-
-            if (id) {
-                // 編輯
-                const index = appState.data.findIndex(p => p.id === id);
-                if (index > -1) {
-                    appState.data[index] = { ...appState.data[index], ...personData };
-                }
-                showToast("已更新人員資料", "success");
-            } else {
-                // 新增
-                appState.data.push(personData);
-                showToast("已新增人員", "success");
-            }
-
-            closePersonModal();
-            initDepts();     // 重整部門過濾器
-            applyFilters();  // 刷新畫面
-            syncDataToBackend(); // 同步至後端
-        };
-
-        // 刪除人員
-        window.deletePerson = function(id) {
-            if (!appState.isAdmin) {
-                showToast("請先登入管理員", "error");
-                return;
-            }
-            if (confirm("確定要刪除這位人員嗎？此操作無法復原。")) {
-                appState.data = appState.data.filter(p => p.id !== id);
-                showToast("人員已刪除", "success");
-                initDepts();
-                applyFilters();
-                syncDataToBackend(); // 同步至後端
-            }
-        };
-
-        // 產生人數徽章的 HTML (依按鈕是否為選取狀態切換配色)
-        function countBadgeHtml(count, isActive) {
-            const badgeClass = isActive
-                ? 'bg-white/25 text-white'
-                : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300';
-            return `<span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${count}</span>`;
-        }
-
-        // 初始化部門過濾器按鈕
-        function initDepts() {
-            // 從資料中提取實際有的部門，並與預設部門合併去重
-            const dataDepts = [...new Set(appState.data.map(item => item['部門']).filter(Boolean))];
-            const allDepts = [...new Set([...DEFAULT_DEPTS, ...dataDepts])];
-
-            // 計算每個部門的人數
-            const deptCounts = {};
-            appState.data.forEach(item => {
-                const dept = item['部門'];
-                if (!dept) return;
-                deptCounts[dept] = (deptCounts[dept] || 0) + 1;
-            });
-
-            const total = appState.data.length;
-            const activeDeptCount = dataDepts.length;
-
-            // 更新頁首統計文字
-            if (els.totalStats) {
-                els.totalStats.innerHTML = `<i class="ph-fill ph-users mr-1"></i>共 ${total} 位聯絡人．${activeDeptCount} 個單位`;
-            }
-            
-            els.deptFilters.innerHTML = '';
-            
-            // 加入「全部」按鈕
-            const allBtn = document.createElement('button');
-            const allActive = appState.activeFilter === 'all';
-            allBtn.className = `dept-btn px-4 py-2 rounded-full text-sm font-medium transition-all shadow-sm flex items-center ${allActive ? 'bg-primary-500 text-white' : 'bg-white/50 dark:bg-gray-800/50 hover:bg-white dark:hover:bg-gray-700'}`;
-            allBtn.innerHTML = `全部${countBadgeHtml(total, allActive)}`;
-            allBtn.onclick = () => filterByDept('all');
-            els.deptFilters.appendChild(allBtn);
-
-            // 加入各部門按鈕
-            allDepts.forEach(dept => {
-                const count = deptCounts[dept] || 0;
-                const isActive = appState.activeFilter === dept;
-                const btn = document.createElement('button');
-                btn.className = `dept-btn px-4 py-2 rounded-full text-sm font-medium transition-all shadow-sm flex items-center ${isActive ? 'bg-primary-500 text-white' : 'bg-white/50 dark:bg-gray-800/50 hover:bg-white dark:hover:bg-gray-700'}`;
-                btn.innerHTML = `${dept}${countBadgeHtml(count, isActive)}`;
-                btn.onclick = () => filterByDept(dept);
-                els.deptFilters.appendChild(btn);
-            });
-        }
-
-        function filterByDept(dept) {
-            appState.activeFilter = dept;
-            
-            // 移除窗口過濾的 active 狀態
-            els.filterWindowBtn.classList.remove('ring-2', 'ring-amber-500', 'ring-offset-2');
-
-            initDepts(); // 重新渲染以更新選取樣式與人數徽章
-            applyFilters();
-        }
-
-        /* 
-         * STREAMING_CHUNK:匯出與匯入功能 (SheetJS) 
-         */
-        
-        function exportToExcel() {
-            if (appState.data.length === 0) {
-                showToast("沒有資料可匯出", "error");
-                return;
-            }
-            // 建立工作表
-            const ws = XLSX.utils.json_to_sheet(appState.data.map(item => ({
-                '部門': item['部門'] || '',
-                '姓名': item['姓名'] || '',
-                '分機': item['分機'] || '',
-                '職稱': item['職稱'] || '',
-                '聯絡窗口': (item['聯絡窗口'] === true || item['聯絡窗口'] === '是') ? '是' : '否',
-                '備註': item['備註'] || ''
-            })));
-            
-            // 建立工作簿
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "分機表");
-            
-            // 匯出檔案
-            XLSX.writeFile(wb, `企業分機表_${new Date().toISOString().slice(0,10)}.xlsx`);
-            showToast("匯出成功", "success");
-        }
-
-        function importFromExcel(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, {type: 'array'});
-                    
-                    // 假設讀取第一個 sheet
-                    const firstSheetName = workbook.SheetNames[0];
-                    const worksheet = workbook.Sheets[firstSheetName];
-                    
-                    // 轉換為 JSON
-                    const json = XLSX.utils.sheet_to_json(worksheet);
-                    
-                    if (json.length > 0) {
-                        // 更新本地資料
-                        appState.data = json;
-                        initDepts();
-                        applyFilters();
-                        showToast(`成功匯入 ${json.length} 筆資料`, "success");
-                        
-                        // 自動同步至後端 (若有設定 GAS URL)
-                        if (GAS_URL) {
-                            syncDataToBackend();
-                        }
-                    } else {
-                        showToast("檔案中沒有有效資料", "error");
-                    }
-                } catch (error) {
-                    showToast("讀取 Excel 失敗", "error");
-                    console.error(error);
-                }
-            };
-            reader.readAsArrayBuffer(file);
-            
-            // 清空 input 讓下次選同一個檔案也能觸發 change
-            els.importFile.value = '';
-        }
-
-        /* 
-         * STREAMING_CHUNK:UI 輔助工具 (主題、骨架屏、Toast、剪貼簿) 
-         */
-
-        function initTheme() {
-            const storedTheme = localStorage.getItem('theme');
-            if (storedTheme === 'dark' || (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-                els.html.classList.add('dark');
-            } else {
-                els.html.classList.remove('dark');
-            }
-        }
-
-        function setLoading(isLoading) {
-            appState.isLoading = isLoading;
-            if (isLoading) {
-                els.loadingState.classList.remove('hidden');
-                els.cardsContainer.classList.add('hidden');
-                els.noResults.classList.add('hidden');
-            } else {
-                els.loadingState.classList.add('hidden');
-            }
-        }
-
-        function generateSkeleton() {
-            els.loadingState.innerHTML = '';
-            for (let i = 0; i < 8; i++) {
-                els.loadingState.innerHTML += `
-                    <div class="glass-panel px-4 py-3 rounded-xl flex items-center justify-between gap-4">
-                        <div class="flex items-center gap-3">
-                            <div class="skeleton h-6 w-16 rounded"></div>
-                            <div class="skeleton h-6 w-20 rounded"></div>
-                        </div>
-                        <div class="skeleton h-6 w-12 rounded"></div>
-                    </div>
-                `;
-            }
-        }
-
-        function closeLoginModal() {
-            els.loginModal.classList.add('opacity-0', 'pointer-events-none');
-            els.loginModalContent.classList.add('scale-95');
-        }
-
-        function showToast(msg, type = 'info') {
-            els.toastMsg.innerText = msg;
-            
-            // 設定顏色與圖標
-            els.toast.className = 'fixed bottom-5 left-1/2 transform -translate-x-1/2 z-[200] px-6 py-3 rounded-full shadow-lg text-white font-medium text-sm transition-all duration-300 flex items-center gap-2';
-            
-            if (type === 'success') {
-                els.toast.classList.add('bg-green-500');
-                els.toastIcon.className = 'ph-fill ph-check-circle text-lg';
-            } else if (type === 'error') {
-                els.toast.classList.add('bg-red-500');
-                els.toastIcon.className = 'ph-fill ph-warning-circle text-lg';
-            } else {
-                els.toast.classList.add('bg-gray-800', 'dark:bg-gray-600');
-                els.toastIcon.className = 'ph-fill ph-info text-lg';
-            }
-
-            // 顯示動畫
-            requestAnimationFrame(() => {
-                els.toast.classList.remove('translate-y-20', 'opacity-0');
-            });
-
-            // 3秒後隱藏
-            setTimeout(() => {
-                els.toast.classList.add('translate-y-20', 'opacity-0');
-            }, 3000);
-        }
-
-        function copyToClipboard(text) {
-            const tempInput = document.createElement("input");
-            tempInput.value = text;
-            document.body.appendChild(tempInput);
-            tempInput.select();
-            document.execCommand("copy");
-            document.body.removeChild(tempInput);
-            showToast(`已複製分機號碼: ${text}`, "success");
-        }
-
-        // 示範資料 (當沒有 GAS 連線時使用)
-        function getMockData() {
-            return [
-                { "部門": "企劃室", "姓名": "王小明", "分機": "101", "職稱": "經理", "聯絡窗口": "是" },
-                { "部門": "半導體海外營業", "姓名": "林志玲", "分機": "205", "職稱": "副理", "聯絡窗口": "是" },
-                { "部門": "資訊室", "姓名": "陳工程", "分機": "311", "職稱": "高級工程師", "聯絡窗口": "否" },
-                { "部門": "資訊室", "姓名": "張小芬", "分機": "312", "職稱": "系統管理員", "聯絡窗口": "是" },
-                { "部門": "管理部", "姓名": "李大同", "分機": "400", "職稱": "總監", "聯絡窗口": "否" },
-                { "部門": "財務部", "姓名": "黃會計", "分機": "505", "職稱": "會計", "聯絡窗口": "是" },
-                { "部門": "研發中心", "姓名": "趙創新", "分機": "601", "職稱": "研發長", "聯絡窗口": "是" },
-                { "部門": "研發中心", "姓名": "周技術", "分機": "602", "職稱": "研究員", "聯絡窗口": "否" },
-                { "部門": "生管課", "姓名": "吳排程", "分機": "703", "職稱": "課長", "聯絡窗口": "是" },
-                { "部門": "生產部", "姓名": "鄭廠長", "分機": "800", "職稱": "廠長", "聯絡窗口": "是" }
-            ];
-        }
-
-        // 啟動應用
-        document.addEventListener('DOMContentLoaded', init);
-
-    </script>
+  // 開啟頁面時自動從 Google 試算表讀取最新資料並覆蓋套用（新增，不影響上面原有初始化流程）
+  gasLoadFromSheet();
+</script>
 </body>
 </html>
