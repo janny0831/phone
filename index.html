@@ -531,6 +531,16 @@
 </head>
 <body>
 
+  <div id="gateOverlay" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(5,8,14,0.88);backdrop-filter:blur(6px);">
+    <div style="width:min(360px,90vw);padding:32px 28px;border-radius:var(--r-lg);background:var(--panel-strong);border:1px solid var(--border);box-shadow:var(--shadow-lg);text-align:center;">
+      <div style="font-family:'Noto Serif TC',serif;font-weight:900;font-size:20px;color:var(--text-1);margin-bottom:6px;">企業分機總覽</div>
+      <div style="font-size:13px;color:var(--text-2);margin-bottom:18px;">請輸入進入密碼</div>
+      <input id="gatePwInput" type="password" placeholder="密碼" style="width:100%;padding:11px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--cell-bg);color:var(--text-1);font-size:15px;outline:none;box-sizing:border-box;">
+      <div id="gateError" style="min-height:18px;color:var(--danger);font-size:12px;margin-top:8px;"></div>
+      <button id="gateSubmitBtn" style="margin-top:10px;width:100%;padding:11px;border-radius:var(--r-md);border:none;background:var(--gold);color:#1a1406;font-weight:700;font-size:14px;cursor:pointer;">進入</button>
+    </div>
+  </div>
+
   <div class="fluid-bg">
     <div class="blob blob1"></div>
     <div class="blob blob2"></div>
@@ -704,13 +714,78 @@
     return typeof GAS_URL === 'string' && GAS_URL.indexOf('http') === 0;
   }
 
+  /* ---------- 進入密碼（只有這台裝置記得，不用每次打） ---------- */
+  const GATE_TOKEN_KEY = 'extDirGateToken';
+  function getGateToken(){
+    try{ return localStorage.getItem(GATE_TOKEN_KEY) || ''; }catch(err){ return ''; }
+  }
+  function setGateToken(pw){
+    try{ localStorage.setItem(GATE_TOKEN_KEY, pw); }catch(err){}
+  }
+  function clearGateToken(){
+    try{ localStorage.removeItem(GATE_TOKEN_KEY); }catch(err){}
+  }
+  function showGateOverlay(msg){
+    const overlay = document.getElementById('gateOverlay');
+    const err = document.getElementById('gateError');
+    if(overlay) overlay.style.display = 'flex';
+    if(err) err.textContent = msg || '';
+    const input = document.getElementById('gatePwInput');
+    if(input) setTimeout(() => input.focus(), 50);
+  }
+  function hideGateOverlay(){
+    const overlay = document.getElementById('gateOverlay');
+    if(overlay) overlay.style.display = 'none';
+  }
+  async function submitGatePassword(){
+    const input = document.getElementById('gatePwInput');
+    const err = document.getElementById('gateError');
+    const pw = input ? input.value : '';
+    if(!pw){ if(err) err.textContent = '請輸入密碼'; return; }
+    if(!isGasConfigured()){ if(err) err.textContent = '尚未設定 GAS_URL。'; return; }
+    try{
+      const res = await fetch(GAS_URL, { method:'POST', body: JSON.stringify({ action:'verifyGate', gatePin: pw }) });
+      const json = await res.json();
+      if(json.status === 'ok'){
+        setGateToken(pw);
+        hideGateOverlay();
+        gasLoadFromSheet();
+      } else if(json.locked){
+        if(err) err.textContent = '嘗試次數過多，請稍後再試。';
+      } else {
+        if(err) err.textContent = '密碼錯誤，請再試一次。';
+      }
+    } catch(ex){
+      if(err) err.textContent = '連線失敗，請稍後再試。';
+    }
+  }
+  function initGateOverlay(){
+    const btn = document.getElementById('gateSubmitBtn');
+    const input = document.getElementById('gatePwInput');
+    if(btn) btn.addEventListener('click', submitGatePassword);
+    if(input) input.addEventListener('keydown', (ev) => { if(ev.key === 'Enter') submitGatePassword(); });
+
+    const token = getGateToken();
+    if(token){
+      hideGateOverlay();
+      gasLoadFromSheet();
+    } else {
+      showGateOverlay('');
+    }
+  }
+
   // 開啟頁面時：從 Google 試算表讀取最新資料，套用到表格與 localStorage
   async function gasLoadFromSheet(){
     if(!isGasConfigured()) return;
     try{
-      const url = GAS_URL + '?action=load&sheet=' + encodeURIComponent(GAS_SHEET_NAME) + '&_=' + Date.now();
+      const url = GAS_URL + '?action=load&sheet=' + encodeURIComponent(GAS_SHEET_NAME) + '&gatePin=' + encodeURIComponent(getGateToken()) + '&_=' + Date.now();
       const res = await fetch(url, { method:'GET' });
       const json = await res.json();
+      if(json.needGate){
+        clearGateToken();
+        showGateOverlay(json.locked ? '嘗試次數過多，請稍後再試。' : '登入已失效，請重新輸入密碼。');
+        return;
+      }
       if(json.status !== 'ok' || !json.data) return;
 
       let saved = {};
@@ -743,9 +818,11 @@
   // 離開／關閉頁面時：把目前所有儲存格資料整批上傳回 Google 試算表
   function gasSaveToSheet(){
     if(!isGasConfigured()) return;
+    const gatePin = getGateToken();
+    if(!gatePin) return; // 尚未通過進入密碼，不上傳
     let saved = {};
     try{ saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }catch(err){ saved = {}; }
-    const payload = JSON.stringify({ action:'save', sheet: GAS_SHEET_NAME, data: saved });
+    const payload = JSON.stringify({ action:'save', sheet: GAS_SHEET_NAME, data: saved, gatePin: gatePin });
     try{
       // sendBeacon 在頁面關閉當下仍能可靠送出請求，且不會阻擋卸載流程
       navigator.sendBeacon(GAS_URL, new Blob([payload], { type:'text/plain;charset=UTF-8' }));
@@ -765,7 +842,7 @@
     try{
       const res = await fetch(GAS_URL, {
         method: 'POST',
-        body: JSON.stringify({ action: 'login', password: password })
+        body: JSON.stringify({ action: 'login', password: password, gatePin: getGateToken() })
       });
       const json = await res.json();
       return json.status === 'ok';
@@ -1607,8 +1684,8 @@
   loadEdits();
   countExtensions();
 
-  // 開啟頁面時自動從 Google 試算表讀取最新資料並覆蓋套用（新增，不影響上面原有初始化流程）
-  gasLoadFromSheet();
+  // 開啟頁面時先檢查進入密碼（這台裝置已經記住的話就直接讀取，否則先顯示密碼畫面）
+  initGateOverlay();
 </script>
 </body>
 </html>
